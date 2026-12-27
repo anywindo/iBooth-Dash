@@ -14,6 +14,7 @@ import {
   Star,
   Type,
 } from "lucide-react";
+import { useT } from "@/components/i18n-provider";
 
 export type EditorToolId =
   | "select"
@@ -30,21 +31,21 @@ export type EditorToolId =
 
 const TOOLS: Array<{
   id: EditorToolId;
-  label: string;
+  labelKey: string;
   shortcut: string;
   Icon: React.ComponentType<{ size?: number }>;
 }> = [
-  { id: "select", label: "Pilih", shortcut: "V", Icon: MousePointer2 },
-  { id: "slot", label: "Slot Foto", shortcut: "S", Icon: Camera },
-  { id: "rect", label: "Persegi", shortcut: "R", Icon: Square },
-  { id: "ellipse", label: "Elips", shortcut: "O", Icon: Circle },
-  { id: "star", label: "Bintang", shortcut: "K", Icon: Star },
-  { id: "polygon", label: "Poligon", shortcut: "P", Icon: Hexagon },
-  { id: "line", label: "Garis", shortcut: "L", Icon: Minus },
-  { id: "arrow", label: "Panah", shortcut: "A", Icon: ArrowRight },
-  { id: "text", label: "Teks", shortcut: "T", Icon: Type },
-  { id: "image", label: "Gambar / Stiker", shortcut: "I", Icon: ImagePlus },
-  { id: "hand", label: "Geser Kanvas", shortcut: "H", Icon: Hand },
+  { id: "select", labelKey: "editor.tools.select", shortcut: "V", Icon: MousePointer2 },
+  { id: "slot", labelKey: "editor.tools.slot", shortcut: "S", Icon: Camera },
+  { id: "rect", labelKey: "editor.tools.rect", shortcut: "R", Icon: Square },
+  { id: "ellipse", labelKey: "editor.tools.ellipse", shortcut: "O", Icon: Circle },
+  { id: "star", labelKey: "editor.tools.star", shortcut: "K", Icon: Star },
+  { id: "polygon", labelKey: "editor.tools.polygon", shortcut: "P", Icon: Hexagon },
+  { id: "line", labelKey: "editor.tools.line", shortcut: "L", Icon: Minus },
+  { id: "arrow", labelKey: "editor.tools.arrow", shortcut: "A", Icon: ArrowRight },
+  { id: "text", labelKey: "editor.tools.text", shortcut: "T", Icon: Type },
+  { id: "image", labelKey: "editor.tools.image", shortcut: "I", Icon: ImagePlus },
+  { id: "hand", labelKey: "editor.tools.hand", shortcut: "H", Icon: Hand },
 ];
 
 export function EditorToolDock({
@@ -56,9 +57,10 @@ export function EditorToolDock({
   onSelectTool: (tool: EditorToolId) => void;
   onPickImage: () => void;
 }) {
+  const t = useT();
   return (
-    <div className="tool-dock" role="toolbar" aria-label="Editor Tools">
-      {TOOLS.map(({ id, label, shortcut, Icon }) => (
+    <div className="tool-dock" role="toolbar" aria-label={t("editor.tools.ariaLabel")}>
+      {TOOLS.map(({ id, labelKey, shortcut, Icon }) => (
         <button
           key={id}
           type="button"
@@ -70,7 +72,10 @@ export function EditorToolDock({
               onSelectTool(id);
             }
           }}
-          title={`${label} (${shortcut})`}
+          title={t("editor.tools.withShortcut", {
+            label: t(labelKey),
+            shortcut,
+          })}
         >
           <Icon size={15} />
         </button>

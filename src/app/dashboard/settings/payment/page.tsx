@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { TenantPaymentConfig } from "@/types/database";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPaymentPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
   const { data: cfg } = await admin
@@ -29,8 +31,8 @@ export default async function SettingsPaymentPage() {
   return (
     <HigSettingsPane>
       <HigSettingsHeader
-        title="Pembayaran Midtrans"
-        subtitle="Konfigurasi kredensial Midtrans BYOK (Core API) dan URL notifikasi webhook."
+        title={t("pages.paymentTitle")}
+        subtitle={t("pages.paymentSubtitle")}
       />
 
       <MidtransSettingsForm

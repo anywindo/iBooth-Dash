@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { ArrowLeft, Cloud, HardDrive, Redo2, RefreshCw, Save, Undo2 } from "lucide-react";
+import { useT } from "@/components/i18n-provider";
 
 export function EditorToolbar({
   scope,
@@ -38,6 +39,7 @@ export function EditorToolbar({
   onRedo: () => void;
   syncing?: boolean;
 }) {
+  const t = useT();
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [editMenuOpen, setEditMenuOpen] = useState(false);
 
@@ -48,10 +50,10 @@ export function EditorToolbar({
           type="button"
           className="ed-btn ed-btn-ghost"
           onClick={onBack}
-          title="Kembali ke Daftar Template"
+          title={t("editor.toolbar.backTitle")}
         >
           <ArrowLeft size={16} />
-          <span>Kembali</span>
+          <span>{t("editor.toolbar.back")}</span>
         </button>
 
         <div className="editor-topbar-divider" />
@@ -62,7 +64,7 @@ export function EditorToolbar({
             className="menu-dropdown-button"
             onPointerDown={() => setFileMenuOpen((prev) => !prev)}
           >
-            File
+            {t("editor.toolbar.file")}
           </button>
           {fileMenuOpen && (
             <div
@@ -74,14 +76,14 @@ export function EditorToolbar({
                 className="menu-dropdown-item"
                 onClick={onNewTemplate}
               >
-                Template Baru (Wizard)...
+                {t("editor.toolbar.newTemplate")}
               </button>
               <button
                 type="button"
                 className="menu-dropdown-item"
                 onClick={onUploadFrame}
               >
-                Unggah Frame...
+                {t("editor.toolbar.uploadFrame")}
               </button>
               <div className="menu-divider" />
               <button
@@ -90,7 +92,7 @@ export function EditorToolbar({
                 onClick={onSave}
                 style={{ color: "#10b981", fontWeight: 700 }}
               >
-                Simpan Template
+                {t("editor.toolbar.saveTemplate")}
                 <span style={{ opacity: 0.55, float: "right" }}>⌘S</span>
               </button>
             </div>
@@ -103,7 +105,7 @@ export function EditorToolbar({
             className="menu-dropdown-button"
             onPointerDown={() => setEditMenuOpen((prev) => !prev)}
           >
-            Edit
+            {t("editor.toolbar.edit")}
           </button>
           {editMenuOpen && (
             <div
@@ -116,7 +118,7 @@ export function EditorToolbar({
                 disabled={pastCount === 0}
                 onClick={onUndo}
               >
-                Undo <span style={{ opacity: 0.55, float: "right" }}>⌘Z</span>
+                {t("editor.toolbar.undo")} <span style={{ opacity: 0.55, float: "right" }}>⌘Z</span>
               </button>
               <button
                 type="button"
@@ -124,24 +126,24 @@ export function EditorToolbar({
                 disabled={futureCount === 0}
                 onClick={onRedo}
               >
-                Redo <span style={{ opacity: 0.55, float: "right" }}>⇧⌘Z</span>
+                {t("editor.toolbar.redo")} <span style={{ opacity: 0.55, float: "right" }}>⇧⌘Z</span>
               </button>
             </div>
           )}
         </div>
 
         <div className="editor-topbar-title">
-          <strong>{templateName || "Untitled Template"}</strong>
+          <strong>{templateName || t("editor.untitled")}</strong>
           <span className="editor-scope-pill">
             {scope === "local" ? (
               <>
                 <HardDrive size={12} />
-                <span>Lokal / Kiosk</span>
+                <span>{t("editor.toolbar.scopeLocal")}</span>
               </>
             ) : (
               <>
                 <Cloud size={12} />
-                <span>Cloud Publik</span>
+                <span>{t("editor.toolbar.scopeCloud")}</span>
               </>
             )}
           </span>
@@ -154,16 +156,16 @@ export function EditorToolbar({
       <div className="editor-topbar-right">
         <span className={`editor-save-badge is-${saveStatus}`}>
           {saveStatus === "saving"
-            ? "Menyimpan..."
+            ? t("common.saving")
             : saveStatus === "saved"
-              ? "Tersimpan"
-              : "Belum disimpan"}
+              ? t("editor.toolbar.saved")
+              : t("editor.toolbar.unsaved")}
         </span>
 
         <button
           type="button"
           className="ed-btn ed-btn-icon"
-          title="Undo (⌘Z)"
+          title={t("editor.toolbar.undoTitle")}
           onClick={onUndo}
           disabled={pastCount === 0}
         >
@@ -172,7 +174,7 @@ export function EditorToolbar({
         <button
           type="button"
           className="ed-btn ed-btn-icon"
-          title="Redo (⇧⌘Z)"
+          title={t("editor.toolbar.redoTitle")}
           onClick={onRedo}
           disabled={futureCount === 0}
         >
@@ -187,7 +189,7 @@ export function EditorToolbar({
             onClick={onSaveAndSync}
           >
             <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
-            <span>Simpan &amp; Sinkronkan</span>
+            <span>{t("editor.toolbar.saveAndSync")}</span>
           </button>
         )}
 
@@ -198,7 +200,7 @@ export function EditorToolbar({
           onClick={onSave}
         >
           <Save size={14} />
-          <span>{saveStatus === "saving" ? "Menyimpan..." : "Simpan"}</span>
+          <span>{saveStatus === "saving" ? t("common.saving") : t("common.save")}</span>
         </button>
       </div>
     </header>

@@ -1,22 +1,28 @@
 import type { Metadata, Viewport } from "next";
+import { I18nProvider } from "@/components/i18n-provider";
 import { Toast } from "@/components/ui/toast";
+import { LANGUAGE_COOKIE, LANGUAGE_STORAGE_KEY } from "@/lib/i18n/config";
+import { getRequestLocale } from "@/lib/i18n/server";
+import { translate } from "@/lib/i18n/translate";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "iBooth Dash — Kontrol Kiosk & Pembayaran",
-  description:
-    "Pusat kontrol operasional, lisensi perangkat, dan pembayaran Midtrans untuk mesin photobooth iBooth.",
-  applicationName: "iBooth Dash",
-  manifest: "/site.webmanifest",
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
-      { url: "/favicon.webp", type: "image/webp" },
-    ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale();
+  return {
+    title: translate(locale, "meta.title"),
+    description: translate(locale, "meta.description"),
+    applicationName: "iBooth Dash",
+    manifest: "/site.webmanifest",
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "any" },
+        { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
+        { url: "/favicon.webp", type: "image/webp" },
+      ],
+      apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+    },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -25,13 +31,15 @@ export const viewport: Viewport = {
   themeColor: "#6000ff",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getRequestLocale();
+
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
@@ -45,12 +53,12 @@ export default function RootLayout({
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("ibooth_dash_theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.dataset.theme=t;}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("ibooth_dash_theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.dataset.theme=t;var l=localStorage.getItem("${LANGUAGE_STORAGE_KEY}");if(l!=="en"&&l!=="id"){l="${locale}";}document.documentElement.lang=l;document.cookie="${LANGUAGE_COOKIE}="+l+";path=/;max-age=31536000;samesite=lax";}catch(e){}})();`,
           }}
         />
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
-        {children}
+        <I18nProvider initialLocale={locale}>{children}</I18nProvider>
         <Toast />
       </body>
     </html>

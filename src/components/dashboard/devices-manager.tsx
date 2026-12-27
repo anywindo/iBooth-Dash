@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isWithinOperatingHours } from "@/lib/deviceSchedule";
 import { formatIdr, isDeviceOnline } from "@/lib/utils";
+import { localeToBcp47, type Locale } from "@/lib/i18n/config";
+import { useI18n } from "@/components/i18n-provider";
 import type {
   CommandStatus,
   CommandType,
@@ -42,6 +44,8 @@ import {
   KeyRound,
   Loader2,
   LogOut,
+  Maximize2,
+  Minimize2,
   Minus,
   PackagePlus,
   Pencil,
@@ -59,6 +63,10 @@ import {
 } from "lucide-react";
 
 type FleetFilter = "all" | "online" | "offline" | "maintenance" | "low_paper";
+type Translate = (
+  key: string,
+  vars?: Record<string, string | number>
+) => string;
 
 type ConfirmAction =
   | { type: "grant_free_session"; device: KioskDevice }
@@ -68,6 +76,7 @@ type ConfirmAction =
   | { type: "reset_to_idle"; device: KioskDevice }
   | { type: "test_print"; device: KioskDevice }
   | { type: "unlock_settings"; device: KioskDevice }
+  | { type: "kiosk_mode"; device: KioskDevice; enable: boolean }
   | { type: "unbind"; device: KioskDevice }
   | { type: "fleet_maintenance"; enable: boolean }
   | null;
@@ -99,31 +108,47 @@ function CommandBusyIcon({
   );
 }
 
+function kioskActiveFromPayload(
+  payload?: Record<string, unknown> | null
+): boolean | null {
+  const options = payload?.kioskOptions;
+  if (!options || typeof options !== "object" || Array.isArray(options)) {
+    return null;
+  }
+  const active = (options as Record<string, unknown>).kioskActive;
+  return typeof active === "boolean" ? active : null;
+}
+
+function isKioskModeActive(device: KioskDevice): boolean {
+  return Boolean(device.hardware_config?.kioskOptions?.kioskActive);
+}
+
 function formatCommandLabel(
   commandType: CommandType,
+  t: Translate,
   payload?: Record<string, unknown> | null
 ): string {
   switch (commandType) {
     case "grant_free_session": {
       const count = Math.max(1, Number(payload?.count) || 1);
-      return `${count} Sesi Gratis`;
+      return t("devices.cmdFreeSessions", { count });
     }
     case "reset_to_idle":
-      return "Reset Layar";
+      return t("devices.cmdResetScreen");
     case "test_print":
-      return "Test Print";
+      return t("devices.cmdTestPrint");
     case "test_camera":
-      return "Tes Kamera";
+      return t("devices.cmdTestCamera");
     case "reload_ui":
-      return "Reload UI";
+      return t("devices.cmdReloadUi");
     case "restart_app":
-      return "Restart App";
+      return t("devices.cmdRestartApp");
     case "unlock_settings": {
       const mins = Math.max(1, Number(payload?.minutes) || 5);
-      return `Unlock Setelan (${mins} mnt)`;
+      return t("devices.cmdUnlockSettings", { mins });
     }
     case "force_logout":
-      return "Force Logout";
+      return t("devices.cmdForceLogout");
     case "update_hardware_settings": {
       if (
         payload?.brandingOptions &&
@@ -132,7 +157,7 @@ function formatCommandLabel(
         !payload?.exportSettings &&
         !payload?.kioskOptions
       ) {
-        return "Update Branding";
+        return t("devices.cmdUpdateBranding");
       }
       if (
         payload?.kioskOptions &&
@@ -141,7 +166,10 @@ function formatCommandLabel(
         !payload?.exportSettings &&
         !payload?.brandingOptions
       ) {
-        return "Update Mode Kiosk";
+        const kioskActive = kioskActiveFromPayload(payload);
+        if (kioskActive === true) return t("devices.cmdEnterKioskMode");
+        if (kioskActive === false) return t("devices.cmdExitKioskMode");
+        return t("devices.cmdUpdateKioskMode");
       }
       if (
         payload?.exportSettings &&
@@ -150,7 +178,7 @@ function formatCommandLabel(
         !payload?.kioskOptions &&
         !payload?.brandingOptions
       ) {
-        return "Update Setelan Ekspor";
+        return t("devices.cmdUpdateExport");
       }
       if (
         payload?.cameraSettings &&
@@ -159,7 +187,7 @@ function formatCommandLabel(
         !payload?.kioskOptions &&
         !payload?.brandingOptions
       ) {
-        return "Update Kamera";
+        return t("devices.cmdUpdateCamera");
       }
       if (
         payload?.printerSettings &&
@@ -168,27 +196,31 @@ function formatCommandLabel(
         !payload?.kioskOptions &&
         !payload?.brandingOptions
       ) {
-        return "Update Printer";
+        return t("devices.cmdUpdatePrinter");
       }
-      return "Update Hardware";
+      return t("devices.cmdUpdateHardware");
     }
     case "sync_local_templates":
-      return "Sinkronkan Template Lokal";
+      return t("devices.cmdSyncTemplates");
   }
 }
 
-function formatWibTime(iso: string | null): string {
+function formatWibTime(iso: string | null, locale: Locale): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleTimeString("id-ID", {
+  return new Date(iso).toLocaleTimeString(localeToBcp47(locale), {
     timeZone: "Asia/Jakarta",
     hour: "2-digit",
     minute: "2-digit",
   });
 }
 
-function formatWibFull(iso: string | null): string {
-  if (!iso) return "Belum pernah heartbeat";
-  return new Date(iso).toLocaleString("id-ID", {
+function formatWibFull(
+  iso: string | null,
+  locale: Locale,
+  t: Translate
+): string {
+  if (!iso) return t("devices.neverHeartbeat");
+  return new Date(iso).toLocaleString(localeToBcp47(locale), {
     timeZone: "Asia/Jakarta",
     day: "2-digit",
     month: "short",
@@ -198,15 +230,20 @@ function formatWibFull(iso: string | null): string {
   });
 }
 
-function formatRelativeLastSeen(iso: string | null, nowMs: number): string {
-  if (!iso) return "Belum pernah heartbeat";
+function formatRelativeLastSeen(
+  iso: string | null,
+  nowMs: number,
+  locale: Locale,
+  t: Translate
+): string {
+  if (!iso) return t("devices.neverHeartbeat");
   const diffSec = Math.floor((nowMs - new Date(iso).getTime()) / 1000);
-  if (diffSec < 45) return "Baru saja";
+  if (diffSec < 45) return t("devices.justNow");
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} mnt lalu`;
+  if (diffMin < 60) return t("devices.minsAgo", { count: diffMin });
   const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} jam lalu`;
-  return formatWibFull(iso);
+  if (diffHour < 24) return t("devices.hoursAgo", { count: diffHour });
+  return formatWibFull(iso, locale, t);
 }
 
 function hardwareTone(status: string): "ok" | "err" | "muted" {
@@ -235,16 +272,21 @@ function formatDiskMb(mb: number): string {
   return `${mb} MB`;
 }
 
-function formatUptime(sec: number): string {
-  if (sec < 60) return `${sec} dtk`;
+function formatUptime(sec: number, t: Translate): string {
+  if (sec < 60) return t("devices.uptimeSec", { count: sec });
   const mins = Math.floor(sec / 60);
-  if (mins < 60) return `${mins} mnt`;
+  if (mins < 60) return t("devices.uptimeMin", { count: mins });
   const hours = Math.floor(mins / 60);
   const remMins = mins % 60;
-  if (hours < 24) return remMins > 0 ? `${hours}j ${remMins}m` : `${hours}j`;
+  if (hours < 24)
+    return remMins > 0
+      ? t("devices.uptimeHourMin", { hours, mins: remMins })
+      : t("devices.uptimeHour", { hours });
   const days = Math.floor(hours / 24);
   const remHours = hours % 24;
-  return remHours > 0 ? `${days}h ${remHours}j` : `${days}h`;
+  return remHours > 0
+    ? t("devices.uptimeDayHour", { days, hours: remHours })
+    : t("devices.uptimeDay", { days });
 }
 
 export function DevicesManager({
@@ -256,6 +298,7 @@ export function DevicesManager({
   initialDevices: KioskDevice[];
   initialCommands?: DeviceCommand[];
 }) {
+  const { t, locale } = useI18n();
   const [devices, setDevices] = useState<KioskDevice[]>(initialDevices);
   const [commands, setCommands] = useState<DeviceCommand[]>(initialCommands);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -263,6 +306,10 @@ export function DevicesManager({
   const [busyCommand, setBusyCommand] = useState<
     CommandType | "cancel" | "unbind" | null
   >(null);
+  const [busyPayload, setBusyPayload] = useState<Record<
+    string,
+    unknown
+  > | null>(null);
   const [fleetBusy, setFleetBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshingDeviceId, setRefreshingDeviceId] = useState<string | null>(
@@ -561,14 +608,14 @@ export function DevicesManager({
         error?: string;
       };
       if (!res.ok || !json.device) {
-        throw new Error(json.error || "Gagal memperbarui perangkat");
+        throw new Error(json.error || t("devices.updateFailed"));
       }
       setDevices((prev) =>
         prev.map((d) => (d.id === json.device!.id ? json.device! : d))
       );
       showToast(successMsg, "success");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Terjadi kesalahan";
+      const msg = err instanceof Error ? err.message : t("devices.genericError");
       showToast(msg, "error");
     } finally {
       setBusyId(null);
@@ -592,7 +639,7 @@ export function DevicesManager({
           };
           if (!res.ok || !json.device) {
             throw new Error(
-              json.error || `Gagal memperbarui ${d.device_name}`
+              json.error || t("devices.updateDeviceFailed", { name: d.device_name })
             );
           }
           return json.device;
@@ -602,12 +649,12 @@ export function DevicesManager({
       const updatedById = new Map(results.map((d) => [d.id, d]));
       setDevices((prev) => prev.map((d) => updatedById.get(d.id) ?? d));
       const fleetMsg = enable
-        ? `${targets.length} perangkat masuk Mode Maintenance.`
-        : `${targets.length} perangkat kembali aktif.`;
+        ? t("devices.fleetMaintenanceOn", { count: targets.length })
+        : t("devices.fleetMaintenanceOff", { count: targets.length });
       showToast(fleetMsg, "success");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal memperbarui perangkat";
+        err instanceof Error ? err.message : t("devices.updateFailed");
       showToast(msg, "error");
     } finally {
       setFleetBusy(false);
@@ -623,6 +670,7 @@ export function DevicesManager({
   ) {
     setBusyId(device.id);
     setBusyCommand(commandType);
+    setBusyPayload(payload ?? null);
     try {
       const res = await fetch(`/api/devices/${device.id}/command`, {
         method: "POST",
@@ -638,7 +686,7 @@ export function DevicesManager({
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(json.error || "Gagal mengirim perintah");
+        throw new Error(json.error || t("devices.sendCommandFailed"));
       }
       if (json.command) {
         const created = json.command;
@@ -659,13 +707,34 @@ export function DevicesManager({
             : [created, ...next].slice(0, 50);
         });
       }
-      const cmdMsg = `Perintah ${formatCommandLabel(commandType, payload)} dikirim ke ${device.device_name}.`;
+      const kioskActive = kioskActiveFromPayload(payload);
+      if (commandType === "update_hardware_settings" && kioskActive !== null) {
+        setDevices((prev) =>
+          prev.map((d) => {
+            if (d.id !== device.id) return d;
+            return {
+              ...d,
+              hardware_config: {
+                ...(d.hardware_config ?? {}),
+                kioskOptions: {
+                  ...(d.hardware_config?.kioskOptions ?? {}),
+                  kioskActive,
+                } as NonNullable<KioskDevice["hardware_config"]>["kioskOptions"],
+              },
+            };
+          })
+        );
+      }
+      const cmdMsg = t("devices.commandSent", {
+        command: formatCommandLabel(commandType, t, payload),
+        name: device.device_name,
+      });
       showToast(cmdMsg, "success");
       setConfirmAction(null);
       setConfirmPassword("");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal mengirim perintah";
+        err instanceof Error ? err.message : t("devices.sendCommandFailed");
       showToast(msg, "error");
       if (commandType !== "force_logout") {
         setConfirmAction(null);
@@ -673,6 +742,7 @@ export function DevicesManager({
     } finally {
       setBusyId(null);
       setBusyCommand(null);
+      setBusyPayload(null);
     }
   }
 
@@ -690,11 +760,11 @@ export function DevicesManager({
       };
       if (res.status === 404) {
         setCommands((prev) => prev.filter((c) => c.id !== cmd.id));
-        showToast("Perintah sudah tidak aktif.", "info");
+        showToast(t("devices.commandInactive"), "info");
         return;
       }
       if (!res.ok || !json.command) {
-        throw new Error(json.error || "Gagal membatalkan perintah");
+        throw new Error(json.error || t("devices.cancelFailed"));
       }
       setCommands((prev) =>
         prev.map((c) => (c.id === json.command!.id ? json.command! : c))
@@ -702,19 +772,25 @@ export function DevicesManager({
       if (json.alreadyResolved) {
         showToast(
           json.command.status === "acknowledged"
-            ? `Perintah ${formatCommandLabel(cmd.command_type, cmd.payload)} sudah diterima oleh kiosk.`
-            : `Perintah ${formatCommandLabel(cmd.command_type, cmd.payload)} sudah kedaluwarsa.`,
+            ? t("devices.commandAcknowledged", {
+                command: formatCommandLabel(cmd.command_type, t, cmd.payload),
+              })
+            : t("devices.commandExpiredToast", {
+                command: formatCommandLabel(cmd.command_type, t, cmd.payload),
+              }),
           "info"
         );
       } else {
         showToast(
-          `Perintah ${formatCommandLabel(cmd.command_type, cmd.payload)} dibatalkan.`,
+          t("devices.commandCancelled", {
+            command: formatCommandLabel(cmd.command_type, t, cmd.payload),
+          }),
           "success"
         );
       }
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal membatalkan perintah";
+        err instanceof Error ? err.message : t("devices.cancelFailed");
       showToast(msg, "error");
     } finally {
       setBusyId(null);
@@ -733,16 +809,16 @@ export function DevicesManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(json.error || "Gagal melepas perangkat");
+        throw new Error(json.error || t("devices.unbindFailed"));
       }
       setDevices((prev) => prev.filter((d) => d.id !== device.id));
-      const unbindMsg = `Perangkat ${device.device_name} berhasil di-unbind dan siap dipakai penyewa baru.`;
+      const unbindMsg = t("devices.unbindSuccess", { name: device.device_name });
       showToast(unbindMsg, "success");
       setConfirmAction(null);
       setConfirmPassword("");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal melepas perangkat";
+        err instanceof Error ? err.message : t("devices.unbindFailed");
       showToast(msg, "error");
     } finally {
       setBusyId(null);
@@ -778,7 +854,7 @@ export function DevicesManager({
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(json.error || "Gagal memuat ulang perangkat");
+        throw new Error(json.error || t("devices.refreshFailed"));
       }
 
       if (deviceId && json.device) {
@@ -810,7 +886,7 @@ export function DevicesManager({
     } catch (err) {
       if (!silent) {
         const msg =
-          err instanceof Error ? err.message : "Gagal memuat ulang perangkat";
+          err instanceof Error ? err.message : t("devices.refreshFailed");
         showToast(msg, "error");
       }
     } finally {
@@ -837,7 +913,7 @@ export function DevicesManager({
     try {
       await navigator.clipboard.writeText(device.device_id);
       setCopiedId(device.id);
-      showToast("Device ID disalin ke clipboard.", "success");
+      showToast(t("devices.deviceIdCopied"), "success");
       setTimeout(() => {
         setCopiedId((cur) => (cur === device.id ? null : cur));
       }, 1800);
@@ -851,15 +927,15 @@ export function DevicesManager({
     label: string;
     count: number;
   }> = [
-    { key: "all", label: "Semua", count: fleetCounts.all },
-    { key: "online", label: "Online", count: fleetCounts.online },
-    { key: "offline", label: "Offline", count: fleetCounts.offline },
+    { key: "all", label: t("devices.filterAll"), count: fleetCounts.all },
+    { key: "online", label: t("devices.filterOnline"), count: fleetCounts.online },
+    { key: "offline", label: t("devices.filterOffline"), count: fleetCounts.offline },
     {
       key: "maintenance",
-      label: "Maintenance",
+      label: t("devices.filterMaintenance"),
       count: fleetCounts.maintenance,
     },
-    { key: "low_paper", label: "Kertas Menipis", count: fleetCounts.lowPaper },
+    { key: "low_paper", label: t("devices.filterLowPaper"), count: fleetCounts.lowPaper },
   ];
 
   return (
@@ -870,7 +946,7 @@ export function DevicesManager({
             <div className="relative w-full sm:max-w-xs">
               <Search className="pointer-events-none absolute left-3.5 top-4 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Cari nama mesin atau Device ID..."
+                placeholder={t("devices.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="h-12 rounded-[12px] pl-11 text-base"
@@ -878,7 +954,7 @@ export function DevicesManager({
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Auto refresh akan menampilkan perangkat yang baru terdaftar.
+              {t("devices.emptyAutoRefresh")}
             </p>
           )}
 
@@ -893,7 +969,7 @@ export function DevicesManager({
               <RefreshCw
                 className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
               />
-              {refreshing ? "Memuat..." : "Refresh Perangkat"}
+              {refreshing ? t("devices.loading") : t("devices.refreshDevices")}
             </Button>
 
             <label className="inline-flex h-12 items-center gap-2.5 rounded-[12px] border border-border bg-background px-3.5 text-sm font-semibold text-foreground">
@@ -901,9 +977,9 @@ export function DevicesManager({
                 id="devices-auto-refresh"
                 checked={autoRefreshEnabled}
                 onChange={setAutoRefreshEnabled}
-                ariaLabel="Auto refresh perangkat"
+                ariaLabel={t("devices.autoRefreshAria")}
               />
-              <span>Auto refresh</span>
+              <span>{t("devices.autoRefresh")}</span>
             </label>
 
             {devices.length > 1 && (
@@ -920,8 +996,8 @@ export function DevicesManager({
               >
                 <Wrench className="h-4 w-4" />
                 {allInMaintenance
-                  ? "Aktifkan Semua Mesin"
-                  : "Maintenance Semua"}
+                  ? t("devices.activateAll")
+                  : t("devices.maintainAll")}
               </Button>
             )}
           </div>
@@ -929,10 +1005,15 @@ export function DevicesManager({
 
         <p className="text-xs text-muted-foreground">
           {autoRefreshEnabled
-            ? `Auto refresh setiap ${AUTO_REFRESH_MS / 1000} detik`
-            : "Auto refresh nonaktif"}
+            ? t("devices.autoRefreshEvery", { seconds: AUTO_REFRESH_MS / 1000 })
+            : t("devices.autoRefreshOff")}
           {lastRefreshedAt
-            ? ` · terakhir ${formatWibTime(new Date(lastRefreshedAt).toISOString())} WIB`
+            ? t("devices.lastRefresh", {
+                time: formatWibTime(
+                  new Date(lastRefreshedAt).toISOString(),
+                  locale
+                ),
+              })
             : ""}
         </p>
 
@@ -958,11 +1039,10 @@ export function DevicesManager({
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Belum Ada Perangkat Kiosk Terdaftar
+              {t("devices.noDevicesTitle")}
             </CardTitle>
             <CardDescription>
-              Perangkat akan muncul otomatis di halaman ini setelah operator
-              login menggunakan akun tenant ini di aplikasi desktop{" "}
+              {t("devices.noDevicesDescBefore")}{" "}
               <code className="text-xs">iBooth</code>.
             </CardDescription>
           </CardHeader>
@@ -971,11 +1051,10 @@ export function DevicesManager({
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Tidak Ada Perangkat yang Cocok
+              {t("devices.noMatchTitle")}
             </CardTitle>
             <CardDescription>
-              Ubah filter status atau kata kunci pencarian untuk melihat mesin
-              kiosk lainnya.
+              {t("devices.noMatchDesc")}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -1022,6 +1101,14 @@ export function DevicesManager({
             const pendingRestartCmd = pendingByType.get("restart_app");
             const pendingUnlockCmd = pendingByType.get("unlock_settings");
             const pendingLogoutCmd = pendingByType.get("force_logout");
+            const pendingKioskModeCmd = deviceCommands.find(
+              (c) =>
+                c.status === "pending" &&
+                c.command_type === "update_hardware_settings" &&
+                nowMs - new Date(c.created_at).getTime() < COMMAND_TTL_MS &&
+                kioskActiveFromPayload(c.payload) !== null
+            );
+            const kioskModeActive = isKioskModeActive(device);
             const sendingToDevice =
               busyId === device.id && busyCommand !== null;
             const sendingCommand =
@@ -1062,12 +1149,12 @@ export function DevicesManager({
               (daysLeft !== null && daysLeft <= 0);
             const licenseLabel =
               device.license_status === "suspended"
-                ? "Suspended"
+                ? t("devices.licenseSuspended")
                 : licenseExpired
-                  ? "Expired"
+                  ? t("devices.licenseExpired")
                   : daysLeft !== null && daysLeft <= 7
-                    ? `Licensed · ${daysLeft} hr`
-                    : "Licensed";
+                    ? t("devices.licenseDaysLeft", { days: daysLeft })
+                    : t("devices.licensed");
             const statusClass = licenseExpired
               ? "text-destructive"
               : !online
@@ -1090,26 +1177,23 @@ export function DevicesManager({
                         {device.device_name}
                       </h2>
                       <span className={`text-xs font-semibold ${statusClass}`}>
-                        {online ? "Online" : "Offline"}, {licenseLabel}
+                        {online ? t("devices.statusOnline") : t("devices.statusOffline")}, {licenseLabel}
                       </span>
                       {device.maintenance_mode && (
                         <span className="rounded-full bg-[hsl(var(--warn-bg))] px-3 py-1 text-xs font-semibold text-[hsl(var(--warn-fg))]">
-                          Maintenance
-                        </span>
-                      )}
-                      {isFreeEvent && (
-                        <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-primary">
-                          Mode Event (Gratis)
+                          {t("devices.maintenanceBadge")}
                         </span>
                       )}
                       {device.operating_hours_enabled && !isOpenBySchedule && (
                         <span className="rounded-full bg-[hsl(var(--warn-bg))] px-3 py-1 text-xs font-semibold text-[hsl(var(--warn-fg))]">
-                          Tutup (Jadwal)
+                          {t("devices.closedSchedule")}
                         </span>
                       )}
                       {device.price_override_idr != null && (
                         <span className="rounded-full border border-border bg-secondary px-3 py-1 text-xs font-semibold tabular-nums text-foreground">
-                          Harga: {formatIdr(device.price_override_idr)}
+                          {t("devices.priceOverride", {
+                            amount: formatIdr(device.price_override_idr),
+                          })}
                         </span>
                       )}
                     </div>
@@ -1117,7 +1201,9 @@ export function DevicesManager({
                     <button
                       type="button"
                       onClick={() => copyDeviceId(device)}
-                      aria-label={`Salin Device ID ${device.device_name}`}
+                      aria-label={t("devices.copyDeviceIdAria", {
+                        name: device.device_name,
+                      })}
                       className="inline-flex items-center gap-1.5 rounded-md text-xs font-mono text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className="truncate">{device.device_id}</span>
@@ -1147,8 +1233,8 @@ export function DevicesManager({
                         }`}
                       />
                       {refreshingDeviceId === device.id
-                        ? "Memuat..."
-                        : "Refresh"}
+                        ? t("devices.loading")
+                        : t("devices.refresh")}
                     </Button>
 
                     <Button
@@ -1178,7 +1264,7 @@ export function DevicesManager({
                       }}
                     >
                       <Pencil className="h-4 w-4" />
-                      Edit
+                      {t("devices.edit")}
                     </Button>
                     <Button
                       type="button"
@@ -1188,8 +1274,8 @@ export function DevicesManager({
                       aria-controls={`device-console-${device.id}`}
                       aria-label={
                         consoleOpen
-                          ? `Tutup detail ${device.device_name}`
-                          : `Buka detail ${device.device_name}`
+                          ? t("devices.closeDetailAria", { name: device.device_name })
+                          : t("devices.openDetailAria", { name: device.device_name })
                       }
                       onClick={() => toggleDeviceConsole(device.id)}
                     >
@@ -1211,7 +1297,7 @@ export function DevicesManager({
                   {/* Left: Hardware & Paper */}
                   <div className="p-4 sm:p-5">
                     <p className="text-sm font-bold text-foreground">
-                      Hardware & Kertas
+                      {t("devices.hardwarePaper")}
                     </p>
                       <div
                         id={`device-hardware-${device.id}`}
@@ -1240,11 +1326,11 @@ export function DevicesManager({
                               />
                               <div className="min-w-0">
                                 <p className="text-sm font-semibold text-foreground">
-                                  Kamera
+                                  {t("devices.camera")}
                                 </p>
                                 <p className="truncate text-xs text-muted-foreground">
                                   {device.hardware_config?.cameraSettings?.deviceLabel ||
-                                    "Default sistem"}
+                                    t("devices.systemDefault")}
                                 </p>
                               </div>
                             </div>
@@ -1285,12 +1371,12 @@ export function DevicesManager({
                               />
                               <div className="min-w-0">
                                 <p className="text-sm font-semibold text-foreground">
-                                  Printer
+                                  {t("devices.printer")}
                                 </p>
                                 <p className="truncate text-xs text-muted-foreground">
                                   {device.hardware_config?.printerSettings?.deviceName ||
                                     device.printer_name ||
-                                    "Belum dipilih"}
+                                    t("devices.notSelected")}
                                 </p>
                               </div>
                             </div>
@@ -1322,7 +1408,7 @@ export function DevicesManager({
                               >
                                 <div className="min-w-0 pl-[18px]">
                                   <p className="text-sm font-semibold text-foreground">
-                                    Ekspor
+                                    {t("devices.export")}
                                   </p>
                                   <p className="truncate text-xs text-muted-foreground">
                                     {summaryParts.join(" · ")}
@@ -1337,12 +1423,17 @@ export function DevicesManager({
                         <div className="space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-semibold text-foreground">
-                              Kertas
+                              {t("devices.paper")}
                             </span>
                             <span className="text-xs font-semibold tabular-nums text-muted-foreground">
                               {remainingPaper !== null
-                                ? `Sisa ~${remainingPaper} / ${device.paper_capacity}`
-                                : `${device.print_count} tercetak`}
+                                ? t("devices.paperRemaining", {
+                                    remaining: remainingPaper,
+                                    capacity: device.paper_capacity,
+                                  })
+                                : t("devices.printedCount", {
+                                    count: device.print_count,
+                                  })}
                             </span>
                           </div>
 
@@ -1357,12 +1448,14 @@ export function DevicesManager({
 
                           <div className="flex items-center justify-between gap-3">
                             <span className="text-sm text-muted-foreground">
-                              Counter
+                              {t("devices.counter")}
                             </span>
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                aria-label={`Kurangi counter cetak ${device.device_name}`}
+                                aria-label={t("devices.decreaseCounterAria", {
+                                  name: device.device_name,
+                                })}
                                 disabled={
                                   busyId === device.id || device.print_count <= 0
                                 }
@@ -1370,7 +1463,10 @@ export function DevicesManager({
                                   patchDevice(
                                     device.id,
                                     { printCount: Math.max(0, device.print_count - 1) },
-                                    `Counter ${device.device_name} dikurangi menjadi ${Math.max(0, device.print_count - 1)}.`
+                                    t("devices.counterDecreased", {
+                                      name: device.device_name,
+                                      count: Math.max(0, device.print_count - 1),
+                                    })
                                   )
                                 }
                                 className="touch-stepper-btn"
@@ -1384,13 +1480,18 @@ export function DevicesManager({
 
                               <button
                                 type="button"
-                                aria-label={`Tambah counter cetak ${device.device_name}`}
+                                aria-label={t("devices.increaseCounterAria", {
+                                  name: device.device_name,
+                                })}
                                 disabled={busyId === device.id}
                                 onClick={() =>
                                   patchDevice(
                                     device.id,
                                     { printCount: device.print_count + 1 },
-                                    `Counter ${device.device_name} ditambah menjadi ${device.print_count + 1}.`
+                                    t("devices.counterIncreased", {
+                                      name: device.device_name,
+                                      count: device.print_count + 1,
+                                    })
                                   )
                                 }
                                 className="touch-stepper-btn"
@@ -1417,7 +1518,7 @@ export function DevicesManager({
                               className="touch-action-btn touch-action-secondary whitespace-nowrap"
                             >
                               <PackagePlus className="h-4 w-4" />
-                              Isi Roll
+                              {t("devices.refillRoll")}
                             </button>
 
                             <button
@@ -1429,13 +1530,15 @@ export function DevicesManager({
                                 patchDevice(
                                   device.id,
                                   { printCount: 0 },
-                                  `Counter cetak ${device.device_name} di-reset ke 0.`
+                                  t("devices.counterReset", {
+                                    name: device.device_name,
+                                  })
                                 )
                               }
                               className="touch-action-btn touch-action-secondary whitespace-nowrap"
                             >
                               <RotateCcw className="h-4 w-4" />
-                              Reset
+                              {t("devices.reset")}
                             </button>
                           </div>
                         </div>
@@ -1449,7 +1552,7 @@ export function DevicesManager({
                               device.app_version ? `v${device.app_version}` : null,
                               device.os_platform,
                               device.uptime_seconds != null
-                                ? formatUptime(device.uptime_seconds)
+                                ? formatUptime(device.uptime_seconds, t)
                                 : null,
                             ]
                               .filter(Boolean)
@@ -1479,7 +1582,7 @@ export function DevicesManager({
                   {/* Right: Tactile Remote Controls */}
                   <div className="flex flex-col p-4 sm:p-5">
                     <p className="text-sm font-bold text-foreground">
-                      Kontrol Jarak Jauh
+                      {t("devices.remoteControls")}
                     </p>
                       <div
                         id={`device-controls-${device.id}`}
@@ -1490,7 +1593,7 @@ export function DevicesManager({
                         type="button"
                         role="switch"
                         aria-checked={isFreeEvent}
-                        aria-label="Mode Event (Gratis)"
+                        aria-label={t("devices.freeEventAria")}
                         disabled={busyId === device.id}
                         onClick={() =>
                           patchDevice(
@@ -1501,8 +1604,8 @@ export function DevicesManager({
                                 : "free_event",
                             },
                             !isFreeEvent
-                              ? `${device.device_name} masuk Mode Event (Gratis tanpa QRIS).`
-                              : `${device.device_name} kembali ke Mode Berbayar (QRIS).`
+                              ? t("devices.freeEventOn", { name: device.device_name })
+                              : t("devices.freeEventOff", { name: device.device_name })
                           )
                         }
                         className="touch-toggle-row min-h-[52px] py-2.5"
@@ -1510,7 +1613,7 @@ export function DevicesManager({
                         <div className="flex min-w-0 items-center gap-3">
                           <Sparkles className="h-4 w-4 shrink-0 text-primary" />
                           <p className="truncate text-sm font-semibold text-foreground">
-                            Mode Event
+                            {t("devices.eventMode")}
                           </p>
                         </div>
                         <span
@@ -1525,15 +1628,15 @@ export function DevicesManager({
                         type="button"
                         role="switch"
                         aria-checked={device.maintenance_mode}
-                        aria-label="Mode Maintenance"
+                        aria-label={t("devices.maintenanceAria")}
                         disabled={busyId === device.id}
                         onClick={() =>
                           patchDevice(
                             device.id,
                             { maintenanceMode: !device.maintenance_mode },
                             !device.maintenance_mode
-                              ? `${device.device_name} masuk Mode Maintenance.`
-                              : `${device.device_name} kembali aktif.`
+                              ? t("devices.maintenanceOn", { name: device.device_name })
+                              : t("devices.maintenanceOff", { name: device.device_name })
                           )
                         }
                         className="touch-toggle-row min-h-[52px] py-2.5"
@@ -1541,7 +1644,7 @@ export function DevicesManager({
                         <div className="flex min-w-0 items-center gap-3">
                           <Wrench className="h-4 w-4 shrink-0 text-primary" />
                           <p className="truncate text-sm font-semibold text-foreground">
-                            Maintenance
+                            {t("devices.maintenanceBadge")}
                           </p>
                         </div>
                         <span
@@ -1558,8 +1661,10 @@ export function DevicesManager({
                         Boolean(device.maintenance_message)) && (
                         <div className="flex items-center gap-2.5">
                           <Input
-                            aria-label={`Pesan maintenance ${device.device_name}`}
-                            placeholder="Pesan di layar kiosk..."
+                            aria-label={t("devices.maintMessageAria", {
+                              name: device.device_name,
+                            })}
+                            placeholder={t("devices.maintPlaceholder")}
                             value={maintDraft}
                             onChange={(e) =>
                               setMaintDraftById((prev) => ({
@@ -1580,12 +1685,14 @@ export function DevicesManager({
                                     maintenanceMessage:
                                       maintDraft.trim() || null,
                                   },
-                                  `Pesan maintenance ${device.device_name} diperbarui.`
+                                  t("devices.maintUpdated", {
+                                    name: device.device_name,
+                                  })
                                 )
                               }
                               className="shrink-0"
                             >
-                              Simpan
+                              {t("common.save")}
                             </Button>
                           )}
                         </div>
@@ -1593,6 +1700,49 @@ export function DevicesManager({
                     </div>
 
                     <div className="space-y-2">
+                      <button
+                        type="button"
+                        disabled={
+                          busyId === device.id || Boolean(pendingKioskModeCmd)
+                        }
+                        onClick={() =>
+                          setConfirmAction({
+                            type: "kiosk_mode",
+                            device,
+                            enable: !kioskModeActive,
+                          })
+                        }
+                        className="touch-action-btn touch-action-secondary"
+                        aria-busy={
+                          (sendingCommand === "update_hardware_settings" &&
+                            kioskActiveFromPayload(busyPayload) !== null) ||
+                          Boolean(pendingKioskModeCmd)
+                        }
+                      >
+                        <CommandBusyIcon
+                          spinning={
+                            (sendingCommand === "update_hardware_settings" &&
+                              kioskActiveFromPayload(busyPayload) !== null) ||
+                            Boolean(pendingKioskModeCmd)
+                          }
+                          idle={
+                            kioskModeActive ? (
+                              <Minimize2 className="h-5 w-5" />
+                            ) : (
+                              <Maximize2 className="h-5 w-5" />
+                            )
+                          }
+                        />
+                        {sendingCommand === "update_hardware_settings" &&
+                        kioskActiveFromPayload(busyPayload) !== null
+                          ? t("devices.sending")
+                          : pendingKioskModeCmd
+                            ? t("devices.waitingKiosk")
+                            : kioskModeActive
+                              ? t("devices.cmdExitKioskMode")
+                              : t("devices.cmdEnterKioskMode")}
+                      </button>
+
                       <button
                         type="button"
                         disabled={
@@ -1620,40 +1770,42 @@ export function DevicesManager({
                           idle={<Gift className="h-5 w-5" />}
                         />
                         {sendingCommand === "grant_free_session"
-                          ? "Mengirim..."
+                          ? t("devices.sending")
                           : pendingFreeCmd
-                            ? "Menunggu Kiosk..."
-                            : "Sesi Gratis"}
+                            ? t("devices.waitingKiosk")
+                            : t("devices.freeSession")}
                       </button>
 
                       <div className="grid grid-cols-2 gap-2.5">
-                        <button
-                          type="button"
-                          disabled={
-                            busyId === device.id || Boolean(pendingResetCmd)
-                          }
-                          onClick={() =>
-                            setConfirmAction({ type: "reset_to_idle", device })
-                          }
-                          className="touch-action-btn touch-action-secondary"
-                          aria-busy={
-                            sendingCommand === "reset_to_idle" ||
-                            Boolean(pendingResetCmd)
-                          }
-                        >
-                          <CommandBusyIcon
-                            spinning={
+                        {kioskModeActive && (
+                          <button
+                            type="button"
+                            disabled={
+                              busyId === device.id || Boolean(pendingResetCmd)
+                            }
+                            onClick={() =>
+                              setConfirmAction({ type: "reset_to_idle", device })
+                            }
+                            className="touch-action-btn touch-action-secondary"
+                            aria-busy={
                               sendingCommand === "reset_to_idle" ||
                               Boolean(pendingResetCmd)
                             }
-                            idle={<Home className="h-4 w-4" />}
-                          />
-                          {sendingCommand === "reset_to_idle"
-                            ? "Mengirim..."
-                            : pendingResetCmd
-                              ? "Menunggu..."
-                              : "Reset Layar"}
-                        </button>
+                          >
+                            <CommandBusyIcon
+                              spinning={
+                                sendingCommand === "reset_to_idle" ||
+                                Boolean(pendingResetCmd)
+                              }
+                              idle={<Home className="h-4 w-4" />}
+                            />
+                            {sendingCommand === "reset_to_idle"
+                              ? t("devices.sending")
+                              : pendingResetCmd
+                                ? t("devices.waiting")
+                                : t("devices.cmdResetScreen")}
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -1663,7 +1815,9 @@ export function DevicesManager({
                           onClick={() =>
                             setConfirmAction({ type: "test_print", device })
                           }
-                          className="touch-action-btn touch-action-secondary"
+                          className={`touch-action-btn touch-action-secondary${
+                            kioskModeActive ? "" : " col-span-2"
+                          }`}
                           aria-busy={
                             sendingCommand === "test_print" ||
                             Boolean(pendingTestPrintCmd)
@@ -1677,10 +1831,10 @@ export function DevicesManager({
                             idle={<Printer className="h-4 w-4" />}
                           />
                           {sendingCommand === "test_print"
-                            ? "Mengirim..."
+                            ? t("devices.sending")
                             : pendingTestPrintCmd
-                              ? "Menunggu..."
-                              : "Test Print"}
+                              ? t("devices.waiting")
+                              : t("devices.cmdTestPrint")}
                         </button>
 
                         <button
@@ -1705,10 +1859,10 @@ export function DevicesManager({
                             idle={<RefreshCw className="h-4 w-4" />}
                           />
                           {sendingCommand === "reload_ui"
-                            ? "Mengirim..."
+                            ? t("devices.sending")
                             : pendingReloadCmd
-                              ? "Menunggu..."
-                              : "Reload UI"}
+                              ? t("devices.waiting")
+                              : t("devices.cmdReloadUi")}
                         </button>
 
                         <button
@@ -1733,10 +1887,10 @@ export function DevicesManager({
                             idle={<Power className="h-4 w-4" />}
                           />
                           {sendingCommand === "restart_app"
-                            ? "Mengirim..."
+                            ? t("devices.sending")
                             : pendingRestartCmd
-                              ? "Menunggu..."
-                              : "Restart App"}
+                              ? t("devices.waiting")
+                              : t("devices.cmdRestartApp")}
                         </button>
 
                         <button
@@ -1764,10 +1918,10 @@ export function DevicesManager({
                             idle={<KeyRound className="h-4 w-4" />}
                           />
                           {sendingCommand === "unlock_settings"
-                            ? "Mengirim..."
+                            ? t("devices.sending")
                             : pendingUnlockCmd
-                              ? "Menunggu..."
-                              : "Unlock Setelan (5 Menit)"}
+                              ? t("devices.waiting")
+                              : t("devices.unlockSettingsBtn")}
                         </button>
                       </div>
 
@@ -1794,10 +1948,10 @@ export function DevicesManager({
                             idle={<LogOut className="h-4 w-4" />}
                           />
                           {sendingCommand === "force_logout"
-                            ? "Mengirim..."
+                            ? t("devices.sending")
                             : pendingLogoutCmd
-                              ? "Menunggu..."
-                              : "Force Logout"}
+                              ? t("devices.waiting")
+                              : t("devices.cmdForceLogout")}
                         </button>
 
                         <button
@@ -1813,7 +1967,7 @@ export function DevicesManager({
                             spinning={sendingCommand === "unbind"}
                             idle={<Trash2 className="h-4 w-4" />}
                           />
-                          {sendingCommand === "unbind" ? "Melepas..." : "Unbind"}
+                          {sendingCommand === "unbind" ? t("devices.unbinding") : t("devices.unbind")}
                         </button>
                       </div>
                     </div>
@@ -1825,15 +1979,15 @@ export function DevicesManager({
                 {/* Machine Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/50 px-4 py-3 text-xs text-muted-foreground sm:px-5">
                   <span
-                    title={formatWibFull(device.last_seen_at)}
+                    title={formatWibFull(device.last_seen_at, locale, t)}
                     className="tabular-nums"
                   >
-                    Terakhir aktif:{" "}
+                    {t("devices.lastActive")}{" "}
                     <strong className="font-semibold text-foreground">
-                      {formatRelativeLastSeen(device.last_seen_at, nowMs)}
+                      {formatRelativeLastSeen(device.last_seen_at, nowMs, locale, t)}
                     </strong>
                     {device.last_seen_at &&
-                      ` · ${formatWibTime(device.last_seen_at)} WIB`}
+                      ` · ${formatWibTime(device.last_seen_at, locale)} WIB`}
                     {device.operating_hours_enabled &&
                       device.open_time &&
                       device.close_time && (
@@ -1864,18 +2018,45 @@ export function DevicesManager({
                         )}
                         {sendingToDevice
                           ? busyCommand === "cancel"
-                            ? "Membatalkan perintah..."
+                            ? t("devices.cancelling")
                             : busyCommand === "unbind"
-                              ? "Melepas perangkat..."
-                              : `Mengirim ${formatCommandLabel(
-                                  busyCommand as CommandType
-                                )} ke kiosk...`
+                              ? t("devices.releasing")
+                              : t("devices.sendingCommand", {
+                                  command: formatCommandLabel(
+                                    busyCommand as CommandType,
+                                    t,
+                                    busyPayload
+                                  ),
+                                })
                           : latestCommand?.status === "pending"
-                            ? `Perintah ${formatCommandLabel(latestCommand.command_type, latestCommand.payload)} menunggu kiosk...`
+                            ? t("devices.commandWaiting", {
+                                command: formatCommandLabel(
+                                  latestCommand.command_type,
+                                  t,
+                                  latestCommand.payload
+                                ),
+                              })
                             : latestCommand?.status === "acknowledged"
-                              ? `Perintah ${formatCommandLabel(latestCommand.command_type, latestCommand.payload)} diterima (${formatWibTime(latestCommand.acknowledged_at ?? latestCommand.created_at)} WIB)`
+                              ? t("devices.commandAckedAt", {
+                                  command: formatCommandLabel(
+                                    latestCommand.command_type,
+                                    t,
+                                    latestCommand.payload
+                                  ),
+                                  time: formatWibTime(
+                                    latestCommand.acknowledged_at ??
+                                      latestCommand.created_at,
+                                    locale
+                                  ),
+                                })
                               : latestCommand
-                                ? `Perintah ${formatCommandLabel(latestCommand.command_type, latestCommand.payload)} kedaluwarsa`
+                                ? t("devices.commandTimedOut", {
+                                    command: formatCommandLabel(
+                                      latestCommand.command_type,
+                                      t,
+                                      latestCommand.payload
+                                    ),
+                                  })
                                 : null}
                       </span>
                       {activePendingCmd && !sendingToDevice && (
@@ -1886,7 +2067,7 @@ export function DevicesManager({
                           className="touch-target inline-flex h-12 items-center gap-1.5 rounded-[12px] px-4 text-sm font-semibold text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <X className="h-4 w-4" />
-                          Batalkan
+                          {t("devices.cancel")}
                         </button>
                       )}
                     </div>
@@ -1912,53 +2093,80 @@ export function DevicesManager({
           <DialogHeader>
             <DialogTitle>
               {confirmAction?.type === "grant_free_session"
-                ? "Kirim Sesi Gratis?"
+                ? t("devices.confirmFreeTitle")
                 : confirmAction?.type === "reset_to_idle"
-                  ? "Reset Layar Kiosk ke Awal?"
+                  ? t("devices.confirmResetTitle")
                   : confirmAction?.type === "test_print"
-                    ? "Kirim Test Print?"
+                    ? t("devices.confirmTestPrintTitle")
                     : confirmAction?.type === "reload_ui"
-                      ? "Reload Tampilan Kiosk?"
+                      ? t("devices.confirmReloadTitle")
                       : confirmAction?.type === "restart_app"
-                        ? "Restart Aplikasi iBooth?"
+                        ? t("devices.confirmRestartTitle")
                         : confirmAction?.type === "unlock_settings"
-                          ? "Buka Setelan Kiosk Sementara?"
-                          : confirmAction?.type === "force_logout"
-                          ? "Force Logout Perangkat?"
+                          ? t("devices.confirmUnlockTitle")
+                          : confirmAction?.type === "kiosk_mode"
+                            ? confirmAction.enable
+                              ? t("devices.confirmEnterKioskTitle")
+                              : t("devices.confirmExitKioskTitle")
+                            : confirmAction?.type === "force_logout"
+                              ? t("devices.confirmLogoutTitle")
                           : confirmAction?.type === "unbind"
-                            ? "Lepas Perangkat (Unbind)?"
+                            ? t("devices.confirmUnbindTitle")
                             : confirmAction?.enable
-                              ? "Aktifkan Maintenance Semua Mesin?"
-                              : "Matikan Maintenance Semua Mesin?"}
+                              ? t("devices.confirmFleetOnTitle")
+                              : t("devices.confirmFleetOffTitle")}
             </DialogTitle>
             <DialogDescription>
               {confirmAction?.type === "grant_free_session" &&
-                `Mesin ${confirmAction.device.device_name} akan menerima kredit sesi foto gratis tanpa pembayaran.`}
+                t("devices.confirmFreeDesc", {
+                  name: confirmAction.device.device_name,
+                })}
               {confirmAction?.type === "reset_to_idle" &&
-                `Sesi aktif di ${confirmAction.device.device_name} akan dibatalkan dan layar dikembalikan ke tampilan awal.`}
+                t("devices.confirmResetDesc", {
+                  name: confirmAction.device.device_name,
+                })}
               {confirmAction?.type === "test_print" &&
-                `Mesin ${confirmAction.device.device_name} akan mencetak 1 lembar uji kalibrasi printer.`}
+                t("devices.confirmTestPrintDesc", {
+                  name: confirmAction.device.device_name,
+                })}
               {confirmAction?.type === "reload_ui" &&
-                `Tampilan UI di ${confirmAction.device.device_name} akan dimuat ulang tanpa cache (berguna jika kamera/layar macet).`}
+                t("devices.confirmReloadDesc", {
+                  name: confirmAction.device.device_name,
+                })}
               {confirmAction?.type === "restart_app" &&
-                `Aplikasi desktop iBooth di ${confirmAction.device.device_name} akan ditutup dan dibuka ulang otomatis.`}
+                t("devices.confirmRestartDesc", {
+                  name: confirmAction.device.device_name,
+                })}
               {confirmAction?.type === "unlock_settings" &&
-                `Teknisi di mesin ${confirmAction.device.device_name} akan bisa membuka menu Setelan tanpa PIN selama 5 menit.`}
+                t("devices.confirmUnlockDesc", {
+                  name: confirmAction.device.device_name,
+                })}
+              {confirmAction?.type === "kiosk_mode" &&
+                t(
+                  confirmAction.enable
+                    ? "devices.confirmEnterKioskDesc"
+                    : "devices.confirmExitKioskDesc",
+                  { name: confirmAction.device.device_name }
+                )}
               {confirmAction?.type === "force_logout" &&
-                `Sesi akun tenant di mesin ${confirmAction.device.device_name} akan dipaksa keluar.`}
+                t("devices.confirmLogoutDesc", {
+                  name: confirmAction.device.device_name,
+                })}
               {confirmAction?.type === "unbind" &&
-                `Perangkat ${confirmAction.device.device_name} akan dilepas dari tenant ini agar bisa didaftarkan ke penyewa baru. Riwayat transaksi tetap aman tersimpan.`}
+                t("devices.confirmUnbindDesc", {
+                  name: confirmAction.device.device_name,
+                })}
               {confirmAction?.type === "fleet_maintenance" &&
                 (confirmAction.enable
-                  ? "Seluruh perangkat kiosk di tenant ini akan dikunci ke Mode Maintenance."
-                  : "Seluruh perangkat kiosk di tenant ini akan kembali aktif menerima sesi.")}
+                  ? t("devices.confirmFleetOnDesc")
+                  : t("devices.confirmFleetOffDesc"))}
             </DialogDescription>
           </DialogHeader>
 
           {confirmAction?.type === "grant_free_session" && (
             <div className="space-y-4 py-1">
               <div className="space-y-2">
-                <Label htmlFor="freeSessionCount">Jumlah Sesi</Label>
+                <Label htmlFor="freeSessionCount">{t("devices.sessionCount")}</Label>
                 <div className="grid grid-cols-3 gap-2">
                   {FREE_SESSION_PRESETS.map((preset) => (
                     <Button
@@ -1971,7 +2179,7 @@ export function DevicesManager({
                       }
                       onClick={() => setFreeSessionCount(String(preset))}
                     >
-                      {preset} Sesi
+                      {t("devices.sessionPreset", { count: preset })}
                     </Button>
                   ))}
                 </div>
@@ -1987,12 +2195,12 @@ export function DevicesManager({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="freeSessionNote">Catatan / Alasan (opsional)</Label>
+                <Label htmlFor="freeSessionNote">{t("devices.noteOptional")}</Label>
                 <Input
                   id="freeSessionNote"
                   maxLength={140}
                   className="h-12 rounded-[12px] text-base"
-                  placeholder="Contoh: Kompensasi kertas macet / tamu VIP"
+                  placeholder={t("devices.notePlaceholder")}
                   value={freeSessionNote}
                   onChange={(e) => setFreeSessionNote(e.target.value)}
                 />
@@ -2004,7 +2212,7 @@ export function DevicesManager({
             confirmAction?.type === "unbind") && (
             <div className="space-y-1.5 py-1">
               <Label htmlFor="confirmAccountPassword">
-                Password Akun Dashboard
+                {t("devices.dashboardPassword")}
               </Label>
               <Input
                 id="confirmAccountPassword"
@@ -2012,7 +2220,7 @@ export function DevicesManager({
                 autoComplete="current-password"
                 autoFocus
                 className="h-12 rounded-[12px] text-base"
-                placeholder="Masukkan password akun Anda"
+                placeholder={t("devices.passwordPlaceholder")}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 onKeyDown={(e) => {
@@ -2032,7 +2240,7 @@ export function DevicesManager({
                 }}
               />
               <p className="text-xs text-muted-foreground">
-                Diperlukan untuk mengonfirmasi tindakan sensitif ini.
+                {t("devices.passwordHint")}
               </p>
             </div>
           )}
@@ -2047,7 +2255,7 @@ export function DevicesManager({
                 setConfirmPassword("");
               }}
             >
-              Batal
+              {t("common.cancel")}
             </Button>
             <Button
               type="button"
@@ -2085,6 +2293,10 @@ export function DevicesManager({
                   sendCommand(confirmAction.device, "unlock_settings", {
                     minutes: 5,
                   });
+                } else if (confirmAction.type === "kiosk_mode") {
+                  sendCommand(confirmAction.device, "update_hardware_settings", {
+                    kioskOptions: { kioskActive: confirmAction.enable },
+                  });
                 } else if (confirmAction.type === "force_logout") {
                   sendCommand(
                     confirmAction.device,
@@ -2101,13 +2313,13 @@ export function DevicesManager({
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   {busyCommand === "unbind"
-                    ? "Melepas..."
+                    ? t("devices.unbinding")
                     : fleetBusy
-                      ? "Menerapkan..."
-                      : "Mengirim ke kiosk..."}
+                      ? t("devices.applying")
+                      : t("devices.sendingToKiosk")}
                 </>
               ) : (
-                "Ya, Lanjutkan"
+                t("devices.confirmContinue")
               )}
             </Button>
           </DialogFooter>
@@ -2123,11 +2335,10 @@ export function DevicesManager({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Isi Roll Kertas Baru</DialogTitle>
+            <DialogTitle>{t("devices.refillTitle")}</DialogTitle>
             <DialogDescription>
-              Atur kapasitas roll kertas baru untuk{" "}
-              <strong>{refillDevice?.device_name}</strong> dan reset counter
-              cetak ke 0.
+              {t("devices.refillDescBefore")}{" "}
+              <strong>{refillDevice?.device_name}</strong> {t("devices.refillDescAfter")}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -2139,7 +2350,10 @@ export function DevicesManager({
               await patchDevice(
                 refillDevice.id,
                 { paperCapacity: cap, printCount: 0 },
-                `Roll kertas ${refillDevice.device_name} diisi (${cap} lembar) dan counter di-reset.`
+                t("devices.refillSuccess", {
+                  name: refillDevice.device_name,
+                  count: cap,
+                })
               );
               setRefillDevice(null);
             }}
@@ -2154,13 +2368,13 @@ export function DevicesManager({
                   }
                   onClick={() => setRefillCapacity(String(preset))}
                 >
-                  {preset} Lbr
+                  {t("devices.sheetsPreset", { count: preset })}
                 </Button>
               ))}
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="refillCapacity">Kapasitas Roll (lembar)</Label>
+              <Label htmlFor="refillCapacity">{t("devices.rollCapacity")}</Label>
               <Input
                 id="refillCapacity"
                 type="number"
@@ -2178,10 +2392,10 @@ export function DevicesManager({
                 variant="outline"
                 onClick={() => setRefillDevice(null)}
               >
-                Batal
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={busyId !== null}>
-                Isi & Reset Counter
+                {t("devices.refillAndReset")}
               </Button>
             </DialogFooter>
           </form>
@@ -2197,10 +2411,9 @@ export function DevicesManager({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Perangkat</DialogTitle>
+            <DialogTitle>{t("devices.editTitle")}</DialogTitle>
             <DialogDescription>
-              Atur nama mesin, kapasitas roll kertas, dan pesan layar
-              maintenance.
+              {t("devices.editDesc")}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -2224,13 +2437,13 @@ export function DevicesManager({
                   openTime: editOperatingHoursEnabled ? editOpenTime : null,
                   closeTime: editOperatingHoursEnabled ? editCloseTime : null,
                 },
-                `Pengaturan ${editName} berhasil disimpan.`
+                t("devices.settingsSaved", { name: editName })
               );
               setEditDevice(null);
             }}
           >
             <div className="space-y-1.5">
-              <Label htmlFor="editName">Nama Perangkat</Label>
+              <Label htmlFor="editName">{t("devices.deviceName")}</Label>
               <Input
                 id="editName"
                 className="h-12 rounded-[12px] text-base"
@@ -2240,7 +2453,7 @@ export function DevicesManager({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="editPaper">Kapasitas Kertas (lembar)</Label>
+              <Label htmlFor="editPaper">{t("devices.paperCapacity")}</Label>
               <Input
                 id="editPaper"
                 type="number"
@@ -2251,11 +2464,11 @@ export function DevicesManager({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="editMaintMsg">Pesan Maintenance</Label>
+              <Label htmlFor="editMaintMsg">{t("devices.maintMessage")}</Label>
               <Input
                 id="editMaintMsg"
                 className="h-12 rounded-[12px] text-base"
-                placeholder="Mesin sedang isi ulang kertas, mohon tunggu..."
+                placeholder={t("devices.maintMsgPlaceholder")}
                 value={editMaintMsg}
                 onChange={(e) => setEditMaintMsg(e.target.value)}
               />
@@ -2264,7 +2477,7 @@ export function DevicesManager({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="editPriceOverride">
-                  Harga Sesi Khusus (IDR)
+                  {t("devices.sessionPriceOverride")}
                 </Label>
                 <Input
                   id="editPriceOverride"
@@ -2272,7 +2485,7 @@ export function DevicesManager({
                   min={1000}
                   step={500}
                   className="h-12 rounded-[12px] text-base"
-                  placeholder="Ikut harga tenant"
+                  placeholder={t("devices.followTenantPrice")}
                   value={editPriceOverride}
                   onChange={(e) => setEditPriceOverride(e.target.value)}
                 />
@@ -2280,7 +2493,7 @@ export function DevicesManager({
 
               <div className="space-y-1.5">
                 <Label htmlFor="editReprintPriceOverride">
-                  Harga Cetak Ulang Khusus
+                  {t("devices.reprintPriceOverride")}
                 </Label>
                 <Input
                   id="editReprintPriceOverride"
@@ -2288,7 +2501,7 @@ export function DevicesManager({
                   min={1000}
                   step={500}
                   className="h-12 rounded-[12px] text-base"
-                  placeholder="Ikut default"
+                  placeholder={t("devices.followDefault")}
                   value={editReprintPriceOverride}
                   onChange={(e) => setEditReprintPriceOverride(e.target.value)}
                 />
@@ -2307,10 +2520,10 @@ export function DevicesManager({
                   <Clock className="h-4 w-4 shrink-0 text-primary" />
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-foreground">
-                      Jadwal Operasional Otomatis (WIB)
+                      {t("devices.operatingHours")}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Kunci kiosk otomatis di luar jam buka
+                      {t("devices.operatingHoursDesc")}
                     </p>
                   </div>
                 </div>
@@ -2327,7 +2540,7 @@ export function DevicesManager({
               {editOperatingHoursEnabled && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="editOpenTime">Jam Buka (WIB)</Label>
+                    <Label htmlFor="editOpenTime">{t("devices.openTime")}</Label>
                     <Input
                       id="editOpenTime"
                       type="time"
@@ -2338,7 +2551,7 @@ export function DevicesManager({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="editCloseTime">Jam Tutup (WIB)</Label>
+                    <Label htmlFor="editCloseTime">{t("devices.closeTime")}</Label>
                     <Input
                       id="editCloseTime"
                       type="time"
@@ -2357,10 +2570,10 @@ export function DevicesManager({
                 variant="outline"
                 onClick={() => setEditDevice(null)}
               >
-                Batal
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={busyId !== null}>
-                Simpan
+                {t("common.save")}
               </Button>
             </DialogFooter>
           </form>
@@ -2374,13 +2587,13 @@ export function DevicesManager({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Pengaturan Kamera (Webcam)</DialogTitle>
+            <DialogTitle>{t("devices.cameraTitle")}</DialogTitle>
             <DialogDescription>
-              Pilih kamera default untuk{" "}
+              {t("devices.cameraDescBefore")}{" "}
               <span className="font-semibold text-foreground">
                 {cameraDevice?.device_name}
               </span>
-              . Perubahan akan langsung diterapkan ke kiosk.
+              {t("devices.cameraDescAfter")}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -2399,7 +2612,7 @@ export function DevicesManager({
             }}
           >
             <div className="space-y-2">
-              <Label htmlFor="remoteCameraSelect">Perangkat Kamera</Label>
+              <Label htmlFor="remoteCameraSelect">{t("devices.cameraDevice")}</Label>
               <div className="relative">
                 <select
                   id="remoteCameraSelect"
@@ -2414,18 +2627,18 @@ export function DevicesManager({
                   }}
                   className="h-12 w-full cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="">Default Sistem</option>
+                  <option value="">{t("devices.systemDefaultOption")}</option>
                   {selectedCameraId &&
                     !cameraDevice?.hardware_config?.cameras?.some(
                       (c) => c.deviceId === selectedCameraId
                     ) && (
                       <option value={selectedCameraId}>
-                        {selectedCameraLabel || "Kamera Tersimpan"} (Tidak terdeteksi)
+                        {selectedCameraLabel || t("devices.savedCamera")} {t("devices.notDetected")}
                       </option>
                     )}
                   {(cameraDevice?.hardware_config?.cameras ?? []).map((cam, idx) => (
                     <option key={cam.deviceId || idx} value={cam.deviceId}>
-                      {cam.label || `Camera ${idx + 1}`}
+                      {cam.label || t("devices.cameraN", { n: idx + 1 })}
                     </option>
                   ))}
                 </select>
@@ -2437,7 +2650,7 @@ export function DevicesManager({
               {(!cameraDevice?.hardware_config?.cameras ||
                 cameraDevice.hardware_config.cameras.length === 0) && (
                 <p className="text-xs text-muted-foreground">
-                  Daftar webcam belum tersedia. Pastikan aplikasi kiosk sedang aktif dan terhubung agar heartbeat mengirim daftar kamera.
+                  {t("devices.camerasUnavailable")}
                 </p>
               )}
             </div>
@@ -2460,11 +2673,11 @@ export function DevicesManager({
                 <div className="space-y-2.5 rounded-[12px] border border-border bg-secondary/40 p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                      Hasil Tes Kamera
+                      {t("devices.cameraTestResult")}
                     </span>
                     {testRes?.testedAt && (
                       <span className="text-[11px] text-muted-foreground tabular-nums">
-                        {formatWibTime(testRes.testedAt)}
+                        {formatWibTime(testRes.testedAt, locale)}
                       </span>
                     )}
                   </div>
@@ -2475,7 +2688,7 @@ export function DevicesManager({
                         className="h-3.5 w-3.5 animate-spin"
                         aria-hidden="true"
                       />
-                      Mengambil snapshot dari kamera kiosk...
+                      {t("devices.capturingSnapshot")}
                     </p>
                   ) : testRes?.ok ? (
                     <div className="space-y-2">
@@ -2483,13 +2696,13 @@ export function DevicesManager({
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
                           src={testRes.snapshotDataUrl}
-                          alt="Snapshot tes kamera kiosk"
+                          alt={t("devices.cameraSnapshotAlt")}
                           className="max-h-48 w-full rounded-[10px] border border-border bg-black/80 object-contain"
                         />
                       )}
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="truncate font-medium text-foreground">
-                          {testRes.deviceLabel || "Kamera Aktif"}
+                          {testRes.deviceLabel || t("devices.activeCamera")}
                         </span>
                         {testRes.width && testRes.height && (
                           <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
@@ -2500,7 +2713,7 @@ export function DevicesManager({
                     </div>
                   ) : (
                     <p className="text-xs font-medium text-destructive">
-                      {testRes?.error || "Tes kamera gagal."}
+                      {testRes?.error || t("devices.cameraTestFailed")}
                     </p>
                   )}
                 </div>
@@ -2526,7 +2739,7 @@ export function DevicesManager({
                   spinning={busyCommand === "test_camera"}
                   idle={<Camera className="h-4 w-4" />}
                 />
-                {busyCommand === "test_camera" ? "Mengirim..." : "Tes Kamera"}
+                {busyCommand === "test_camera" ? t("devices.sending") : t("devices.cmdTestCamera")}
               </Button>
               <div className="flex items-center justify-end gap-2.5">
                 <Button
@@ -2534,7 +2747,7 @@ export function DevicesManager({
                   variant="outline"
                   onClick={() => setCameraDeviceId(null)}
                 >
-                  Batal
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   type="submit"
@@ -2547,10 +2760,10 @@ export function DevicesManager({
                         className="h-4 w-4 animate-spin"
                         aria-hidden="true"
                       />
-                      Mengirim ke kiosk...
+                      {t("devices.sendingToKiosk")}
                     </>
                   ) : (
-                    "Terapkan ke Kiosk"
+                    t("devices.applyToKiosk")
                   )}
                 </Button>
               </div>
@@ -2566,9 +2779,9 @@ export function DevicesManager({
       >
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Pengaturan Printer &amp; Opsi Driver</DialogTitle>
+            <DialogTitle>{t("devices.printerTitle")}</DialogTitle>
             <DialogDescription>
-              Atur auto-print dan opsi driver printer untuk{" "}
+              {t("devices.printerDescBefore")}{" "}
               <span className="font-semibold text-foreground">
                 {printerDevice?.device_name}
               </span>
@@ -2602,10 +2815,10 @@ export function DevicesManager({
                 <Printer className="h-4 w-4 shrink-0 text-primary" />
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-foreground">
-                    Aktifkan Auto-Print (Silent)
+                    {t("devices.autoPrint")}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Cetak langsung tanpa dialog printer OS
+                    {t("devices.autoPrintDesc")}
                   </p>
                 </div>
               </div>
@@ -2618,7 +2831,7 @@ export function DevicesManager({
             </button>
 
             <div className="space-y-2">
-              <Label htmlFor="remotePrinterSelect">Pilih Printer</Label>
+              <Label htmlFor="remotePrinterSelect">{t("devices.choosePrinter")}</Label>
               <div className="relative">
                 <select
                   id="remotePrinterSelect"
@@ -2626,18 +2839,18 @@ export function DevicesManager({
                   onChange={(e) => setSelectedPrinterName(e.target.value)}
                   className="h-12 w-full cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="">-- Pilih Printer --</option>
+                  <option value="">{t("devices.choosePrinterPlaceholder")}</option>
                   {selectedPrinterName &&
                     !printerDevice?.hardware_config?.printers?.some(
                       (p) => p.name === selectedPrinterName
                     ) && (
                       <option value={selectedPrinterName}>
-                        {selectedPrinterName} (Tidak terdeteksi)
+                        {selectedPrinterName} {t("devices.notDetected")}
                       </option>
                     )}
                   {(printerDevice?.hardware_config?.printers ?? []).map((p) => (
                     <option key={p.name} value={p.name}>
-                      {p.name} {p.isDefault ? "(Default)" : ""}
+                      {p.name} {p.isDefault ? t("devices.printerDefault") : ""}
                     </option>
                   ))}
                 </select>
@@ -2649,7 +2862,7 @@ export function DevicesManager({
               {(!printerDevice?.hardware_config?.printers ||
                 printerDevice.hardware_config.printers.length === 0) && (
                 <p className="text-xs text-muted-foreground">
-                  Daftar printer belum tersedia dari kiosk. Pastikan aplikasi desktop kiosk aktif dan mengirim heartbeat.
+                  {t("devices.printersUnavailable")}
                 </p>
               )}
             </div>
@@ -2658,7 +2871,7 @@ export function DevicesManager({
               <div className="space-y-3 rounded-[12px] border border-border bg-secondary/40 p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                    Opsi Driver Printer
+                    {t("devices.driverOptions")}
                   </span>
                   {Object.keys(printerOptionsDraft[selectedPrinterName] || {}).length >
                     0 && (
@@ -2673,7 +2886,7 @@ export function DevicesManager({
                       }}
                       className="text-xs font-semibold text-primary hover:underline"
                     >
-                      Reset ke Default
+                      {t("devices.resetDefault")}
                     </button>
                   )}
                 </div>
@@ -2687,7 +2900,7 @@ export function DevicesManager({
                   if (driverOpts.length === 0) {
                     return (
                       <p className="text-xs text-muted-foreground">
-                        Tidak ada opsi driver tambahan yang dilaporkan untuk printer ini.
+                        {t("devices.noDriverOptions")}
                       </p>
                     );
                   }
@@ -2737,8 +2950,8 @@ export function DevicesManager({
                               >
                                 <option value="">
                                   {defaultLabel
-                                    ? `Default (${defaultLabel})`
-                                    : "Default Printer"}
+                                    ? t("devices.defaultWithLabel", { label: defaultLabel })
+                                    : t("devices.printerDefaultOption")}
                                 </option>
                                 {opt.choices.map((c) => (
                                   <option key={c.value} value={c.value}>
@@ -2776,7 +2989,7 @@ export function DevicesManager({
                     spinning={busyCommand === "test_print"}
                     idle={<Printer className="h-4 w-4" />}
                   />
-                  {busyCommand === "test_print" ? "Mengirim..." : "Test Print"}
+                  {busyCommand === "test_print" ? t("devices.sending") : t("devices.cmdTestPrint")}
                 </Button>
               ) : (
                 <span />
@@ -2787,7 +3000,7 @@ export function DevicesManager({
                   variant="outline"
                   onClick={() => setPrinterDeviceId(null)}
                 >
-                  Batal
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   type="submit"
@@ -2800,10 +3013,10 @@ export function DevicesManager({
                         className="h-4 w-4 animate-spin"
                         aria-hidden="true"
                       />
-                      Mengirim ke kiosk...
+                      {t("devices.sendingToKiosk")}
                     </>
                   ) : (
-                    "Terapkan ke Kiosk"
+                    t("devices.applyToKiosk")
                   )}
                 </Button>
               </div>
@@ -2823,14 +3036,14 @@ export function DevicesManager({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <SlidersHorizontal className="h-5 w-5 text-primary" />
-              Setelan Ekspor Default
+              {t("devices.exportTitle")}
             </DialogTitle>
             <DialogDescription>
-              Atur format, kualitas, mode warna, dan margin bleed default untuk{" "}
+              {t("devices.exportDescBefore")}{" "}
               <span className="font-semibold text-foreground">
                 {exportDevice?.device_name}
               </span>
-              . Perubahan akan langsung diterapkan ke kiosk.
+              {t("devices.exportDescAfter")}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -2847,7 +3060,7 @@ export function DevicesManager({
           >
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="exportDefaultFormat">Format</Label>
+                <Label htmlFor="exportDefaultFormat">{t("devices.format")}</Label>
                 <div className="relative">
                   <select
                     id="exportDefaultFormat"
@@ -2871,7 +3084,7 @@ export function DevicesManager({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="exportDefaultPpi">Quality (PPI)</Label>
+                <Label htmlFor="exportDefaultPpi">{t("devices.qualityPpi")}</Label>
                 <div className="relative">
                   <select
                     id="exportDefaultPpi"
@@ -2898,7 +3111,7 @@ export function DevicesManager({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="exportDefaultColorMode">Color Mode</Label>
+              <Label htmlFor="exportDefaultColorMode">{t("devices.colorMode")}</Label>
               <div className="relative">
                 <select
                   id="exportDefaultColorMode"
@@ -2911,8 +3124,8 @@ export function DevicesManager({
                   }
                   className="h-11 w-full cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="rgb">RGB (Digital)</option>
-                  <option value="cmyk">CMYK (Print)</option>
+                  <option value="rgb">{t("devices.rgbDigital")}</option>
+                  <option value="cmyk">{t("devices.cmykPrint")}</option>
                 </select>
                 <ChevronDown
                   aria-hidden="true"
@@ -2935,10 +3148,10 @@ export function DevicesManager({
             >
               <div className="min-w-0 text-left">
                 <p className="text-sm font-bold text-foreground">
-                  Include Print Bleed by Default
+                  {t("devices.includeBleed")}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Tambahkan margin bleed otomatis pada setiap sesi foto
+                  {t("devices.includeBleedDesc")}
                 </p>
               </div>
               <span
@@ -2952,7 +3165,7 @@ export function DevicesManager({
             {exportDraft.includeBleed && (
               <div className="grid grid-cols-1 gap-3.5 rounded-[12px] border border-border bg-secondary/40 p-3.5 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="exportDefaultBleedMm">Bleed (mm)</Label>
+                  <Label htmlFor="exportDefaultBleedMm">{t("devices.bleedMm")}</Label>
                   <Input
                     id="exportDefaultBleedMm"
                     type="number"
@@ -2969,7 +3182,7 @@ export function DevicesManager({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="exportDefaultBleedColor">Warna Bleed</Label>
+                  <Label htmlFor="exportDefaultBleedColor">{t("devices.bleedColor")}</Label>
                   <div className="flex items-center gap-2">
                     <input
                       id="exportDefaultBleedColor"
@@ -3004,7 +3217,7 @@ export function DevicesManager({
                 variant="outline"
                 onClick={() => setExportDraft({ ...DEFAULT_EXPORT_SETTINGS })}
               >
-                Reset ke Default
+                {t("devices.resetDefault")}
               </Button>
               <div className="flex items-center justify-end gap-2.5">
                 <Button
@@ -3012,7 +3225,7 @@ export function DevicesManager({
                   variant="outline"
                   onClick={() => setExportDeviceId(null)}
                 >
-                  Batal
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   type="submit"
@@ -3025,10 +3238,10 @@ export function DevicesManager({
                         className="h-4 w-4 animate-spin"
                         aria-hidden="true"
                       />
-                      Mengirim ke kiosk...
+                      {t("devices.sendingToKiosk")}
                     </>
                   ) : (
-                    "Terapkan ke Kiosk"
+                    t("devices.applyToKiosk")
                   )}
                 </Button>
               </div>

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isCloudinaryConfigured } from "@/lib/cloudinary";
@@ -20,6 +21,7 @@ export default async function DashboardTemplatesPage({
   if (!ctx) {
     redirect("/login");
   }
+  const { t } = await getServerTranslator();
 
   const params = await searchParams;
   const initialTab = params.tab === "cloud" ? "cloud" : "local";
@@ -51,8 +53,8 @@ export default async function DashboardTemplatesPage({
   return (
     <HigSettingsPane>
       <HigSettingsHeader
-        title="Template & Editor"
-        subtitle="Desain bingkai photobooth, kelola template privat kiosk, dan kelola template cloud akun Anda."
+        title={t("pages.templatesTitle")}
+        subtitle={t("pages.templatesSubtitle")}
       />
 
       <TemplatesManager

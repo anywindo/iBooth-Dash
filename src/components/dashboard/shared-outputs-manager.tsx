@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { localeToBcp47, type Locale } from "@/lib/i18n/config";
 import type { KioskDevice, SharedOutput } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { showToast } from "@/components/ui/toast";
+import { useI18n } from "@/components/i18n-provider";
 import {
   AlertCircle,
   ChevronDown,
@@ -47,10 +49,14 @@ import {
 
 type StatusFilter = "all" | "active" | "expired";
 type ViewMode = "gallery" | "list";
+type Translate = (
+  key: string,
+  vars?: Record<string, string | number>
+) => string;
 
-function formatWibDateTime(iso: string | null): string {
+function formatWibDateTime(iso: string | null, locale: Locale): string {
   if (!iso) return "-";
-  return new Date(iso).toLocaleString("id-ID", {
+  return new Date(iso).toLocaleString(localeToBcp47(locale), {
     timeZone: "Asia/Jakarta",
     day: "2-digit",
     month: "short",
@@ -77,16 +83,20 @@ function isOutputActive(expiresAt: string, nowMs: number): boolean {
   return Number.isFinite(ms) && ms > nowMs;
 }
 
-function formatRemaining(expiresAt: string, nowMs: number): string {
+function formatRemaining(
+  expiresAt: string,
+  nowMs: number,
+  t: Translate
+): string {
   const diffMs = Date.parse(expiresAt) - nowMs;
-  if (!Number.isFinite(diffMs) || diffMs <= 0) return "Kedaluwarsa";
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return t("outputs.expired");
   const hours = Math.floor(diffMs / 3_600_000);
   const mins = Math.floor((diffMs % 3_600_000) / 60_000);
-  if (hours > 0) return `${hours}j ${mins}m tersisa`;
-  return `${Math.max(1, mins)}m tersisa`;
+  if (hours > 0) return t("outputs.remainingHours", { hours, mins });
+  return t("outputs.remainingMins", { mins: Math.max(1, mins) });
 }
 
-function formatMediaSummary(item: SharedOutput): string {
+function formatMediaSummary(item: SharedOutput, t: Translate): string {
   const parts: string[] = [];
   if (item.live_video_url) parts.push("Live");
   if (item.live_reel_url) parts.push("Reel");
@@ -94,8 +104,8 @@ function formatMediaSummary(item: SharedOutput): string {
   const photoCount = Array.isArray(item.photo_urls)
     ? item.photo_urls.length
     : 0;
-  if (photoCount > 0) parts.push(`${photoCount} Foto`);
-  return parts.length > 0 ? parts.join(" · ") : "Strip";
+  if (photoCount > 0) parts.push(t("outputs.photosCount", { count: photoCount }));
+  return parts.length > 0 ? parts.join(" · ") : t("outputs.strip");
 }
 
 function OutputThumbnail({
@@ -109,6 +119,7 @@ function OutputThumbnail({
   expired: boolean;
   className?: string;
 }) {
+  const { t } = useI18n();
   const [failed, setFailed] = useState(false);
 
   if (!url || failed) {
@@ -118,7 +129,7 @@ function OutputThumbnail({
       >
         <ImageIcon className="h-7 w-7 opacity-50" />
         <span className="text-[11px] font-medium">
-          {expired ? "Media kedaluwarsa" : "Tanpa pratinjau"}
+          {expired ? t("outputs.mediaExpired") : t("outputs.noPreview")}
         </span>
       </div>
     );
@@ -147,6 +158,7 @@ export function SharedOutputsManager({
   devices: Pick<KioskDevice, "id" | "device_name">[];
   initialError?: string | null;
 }) {
+  const { t, locale } = useI18n();
   const [outputs, setOutputs] = useState<SharedOutput[]>(initialOutputs);
   const [loadError, setLoadError] = useState<string | null>(initialError);
   const [searchQuery, setSearchQuery] = useState("");
@@ -288,14 +300,14 @@ export function SharedOutputsManager({
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(data.error || "Gagal memuat ulang output foto");
+        throw new Error(data.error || t("outputs.refreshFailed"));
       }
       setLoadError(null);
       setOutputs(data.outputs ?? []);
       setNowMs(Date.now());
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Gagal memuat ulang output foto";
+        err instanceof Error ? err.message : t("outputs.refreshFailed");
       setLoadError(message);
       showToast(message, "error");
     } finally {
@@ -316,7 +328,7 @@ export function SharedOutputsManager({
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(data.error || "Gagal menyinkronkan sesi dari R2");
+        throw new Error(data.error || t("outputs.syncFailed"));
       }
       setLoadError(null);
       setOutputs(data.outputs ?? []);
@@ -325,15 +337,13 @@ export function SharedOutputsManager({
       const total = data.totalR2Sessions ?? 0;
       showToast(
         synced > 0
-          ? `${synced} sesi baru dari R2 berhasil diimpor`
-          : `Sinkron selesai (${total} sesi ditemukan di R2)`,
+          ? t("outputs.syncImported", { count: synced })
+          : t("outputs.syncDone", { count: total }),
         "success"
       );
     } catch (err) {
       const message =
-        err instanceof Error
-          ? err.message
-          : "Gagal menyinkronkan sesi dari R2";
+        err instanceof Error ? err.message : t("outputs.syncFailed");
       setLoadError(message);
       showToast(message, "error");
     } finally {
@@ -344,9 +354,9 @@ export function SharedOutputsManager({
   async function handleCopyShareUrl(url: string) {
     try {
       await navigator.clipboard.writeText(url);
-      showToast("Link berbagi disalin ke clipboard", "success");
+      showToast(t("outputs.copySuccess"), "success");
     } catch {
-      showToast("Gagal menyalin link", "error");
+      showToast(t("outputs.copyFailed"), "error");
     }
   }
 
@@ -364,7 +374,7 @@ export function SharedOutputsManager({
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(data.error || "Gagal menghapus output foto");
+        throw new Error(data.error || t("outputs.deleteFailed"));
       }
       setOutputs((prev) => prev.filter((item) => item.id !== deleteTarget.id));
       if (previewTarget?.id === deleteTarget.id) {
@@ -372,12 +382,12 @@ export function SharedOutputsManager({
       }
       setDeleteTarget(null);
       showToast(
-        `Output dan ${data.deletedObjectsCount ?? 0} file R2 berhasil dihapus`,
+        t("outputs.deleteSuccess", { count: data.deletedObjectsCount ?? 0 }),
         "success"
       );
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal menghapus output foto",
+        err instanceof Error ? err.message : t("outputs.deleteFailed"),
         "error"
       );
     } finally {
@@ -393,7 +403,7 @@ export function SharedOutputsManager({
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="flex flex-col gap-0.5">
               <span className="font-semibold">
-                Gagal memuat data output foto
+                {t("outputs.loadErrorTitle")}
               </span>
               <span className="text-xs opacity-90">{loadError}</span>
             </div>
@@ -405,7 +415,7 @@ export function SharedOutputsManager({
         <Card>
           <CardContent className="p-4">
             <p className="text-xs font-medium text-muted-foreground">
-              Total Output
+              {t("outputs.totalOutputs")}
             </p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
               {summary.total}
@@ -415,7 +425,7 @@ export function SharedOutputsManager({
         <Card>
           <CardContent className="p-4">
             <p className="text-xs font-medium text-muted-foreground">
-              Link Aktif
+              {t("outputs.activeLinks")}
             </p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
               {summary.activeCount}
@@ -425,7 +435,7 @@ export function SharedOutputsManager({
         <Card>
           <CardContent className="p-4">
             <p className="text-xs font-medium text-muted-foreground">
-              Kedaluwarsa
+              {t("outputs.expired")}
             </p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-muted-foreground">
               {summary.expiredCount}
@@ -435,7 +445,7 @@ export function SharedOutputsManager({
         <Card>
           <CardContent className="p-4">
             <p className="text-xs font-medium text-muted-foreground">
-              Total Ukuran
+              {t("outputs.totalSize")}
             </p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-foreground">
               {formatBytes(summary.totalBytes)}
@@ -452,19 +462,19 @@ export function SharedOutputsManager({
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari template atau session ID..."
+                placeholder={t("outputs.searchPlaceholder")}
                 className="pl-9"
               />
             </div>
 
             <div className="relative sm:w-56">
               <select
-                aria-label="Filter perangkat"
+                aria-label={t("outputs.filterDeviceAria")}
                 value={deviceFilter}
                 onChange={(e) => setDeviceFilter(e.target.value)}
                 className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="all">Semua Perangkat</option>
+                <option value="all">{t("outputs.allDevices")}</option>
                 {devices.map((dev) => (
                   <option key={dev.id} value={dev.id}>
                     {dev.device_name}
@@ -480,14 +490,14 @@ export function SharedOutputsManager({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <HigSegmented<StatusFilter>
-              ariaLabel="Filter status"
+              ariaLabel={t("outputs.filterStatusAria")}
               size="md"
               value={statusFilter}
               onChange={setStatusFilter}
               options={[
-                { value: "all", label: "Semua" },
-                { value: "active", label: "Aktif" },
-                { value: "expired", label: "Kedaluwarsa" },
+                { value: "all", label: t("outputs.all") },
+                { value: "active", label: t("outputs.active") },
+                { value: "expired", label: t("outputs.expired") },
               ]}
             />
 
@@ -496,7 +506,7 @@ export function SharedOutputsManager({
                 <button
                   type="button"
                   onClick={() => setViewMode("gallery")}
-                  aria-label="Tampilan Galeri"
+                  aria-label={t("outputs.galleryAria")}
                   className={`inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-semibold transition-colors ${
                     viewMode === "gallery"
                       ? "bg-card text-foreground shadow-sm"
@@ -504,12 +514,12 @@ export function SharedOutputsManager({
                   }`}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" />
-                  Galeri
+                  {t("outputs.gallery")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode("list")}
-                  aria-label="Tampilan Daftar"
+                  aria-label={t("outputs.listAria")}
                   className={`inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-semibold transition-colors ${
                     viewMode === "list"
                       ? "bg-card text-foreground shadow-sm"
@@ -517,7 +527,7 @@ export function SharedOutputsManager({
                   }`}
                 >
                   <List className="h-3.5 w-3.5" />
-                  Daftar
+                  {t("outputs.list")}
                 </button>
               </div>
 
@@ -532,7 +542,7 @@ export function SharedOutputsManager({
                 <CloudDownload
                   className={`h-3.5 w-3.5 ${syncingR2 ? "animate-pulse" : ""}`}
                 />
-                {syncingR2 ? "Menyinkronkan..." : "Sinkron R2"}
+                {syncingR2 ? t("outputs.syncing") : t("outputs.syncR2")}
               </Button>
 
               <Button
@@ -546,7 +556,7 @@ export function SharedOutputsManager({
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
                 />
-                Muat Ulang
+                {t("outputs.reload")}
               </Button>
             </div>
           </div>
@@ -559,12 +569,10 @@ export function SharedOutputsManager({
             <Images className="h-10 w-10 text-muted-foreground/50" />
             <div className="flex flex-col gap-1">
               <p className="text-sm font-semibold text-foreground">
-                Belum ada output foto bersama
+                {t("outputs.emptyTitle")}
               </p>
               <p className="max-w-md text-xs text-muted-foreground">
-                Output akan muncul secara otomatis saat pengunjung membuat QR
-                Share di mesin kiosk, atau klik Sinkron dari R2 untuk mengimpor
-                sesi yang sudah ada di bucket.
+                {t("outputs.emptyDesc")}
               </p>
             </div>
             {outputs.length === 0 && (
@@ -577,7 +585,7 @@ export function SharedOutputsManager({
                 className="mt-1 rounded-[10px]"
               >
                 <CloudDownload className="h-4 w-4" />
-                {syncingR2 ? "Menyinkronkan..." : "Sinkron dari R2"}
+                {syncingR2 ? t("outputs.syncing") : t("outputs.syncFromR2")}
               </Button>
             )}
           </CardContent>
@@ -587,9 +595,9 @@ export function SharedOutputsManager({
           {pagedOutputs.map((item) => {
             const active = isOutputActive(item.expires_at, nowMs);
             const deviceName = item.device_id
-              ? (deviceNameById[item.device_id] ?? "Perangkat dihapus")
+              ? (deviceNameById[item.device_id] ?? t("outputs.deviceDeleted"))
               : "-";
-            const mediaSummary = formatMediaSummary(item);
+            const mediaSummary = formatMediaSummary(item, t);
 
             return (
               <Card
@@ -620,7 +628,7 @@ export function SharedOutputsManager({
                       </span>
                     </div>
                     <p className="truncate text-xs text-muted-foreground">
-                      {deviceName} &bull; {formatWibDateTime(item.created_at)}
+                      {deviceName} &bull; {formatWibDateTime(item.created_at, locale)}
                     </p>
                     <p className="truncate font-mono text-[11px] text-muted-foreground/80">
                       {item.session_id}
@@ -643,7 +651,7 @@ export function SharedOutputsManager({
                           active ? "bg-emerald-500" : "bg-muted-foreground/50"
                         }`}
                       />
-                      {formatRemaining(item.expires_at, nowMs)}
+                      {formatRemaining(item.expires_at, nowMs, t)}
                     </span>
                   </div>
 
@@ -656,14 +664,14 @@ export function SharedOutputsManager({
                       className="h-8 flex-1 text-xs"
                     >
                       <Copy className="h-3.5 w-3.5" />
-                      Salin Link
+                      {t("outputs.copyLink")}
                     </Button>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => setPreviewTarget(item)}
-                      aria-label="Pratinjau output"
+                      aria-label={t("outputs.previewAria")}
                       className="h-8 px-2.5"
                     >
                       <Eye className="h-3.5 w-3.5" />
@@ -673,7 +681,7 @@ export function SharedOutputsManager({
                       variant="outline"
                       size="sm"
                       asChild
-                      aria-label="Buka halaman share"
+                      aria-label={t("outputs.openShareAria")}
                       className="h-8 px-2.5"
                     >
                       <a
@@ -689,7 +697,7 @@ export function SharedOutputsManager({
                       variant="outline"
                       size="sm"
                       onClick={() => setDeleteTarget(item)}
-                      aria-label="Hapus output"
+                      aria-label={t("outputs.deleteAria")}
                       className="h-8 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -705,23 +713,23 @@ export function SharedOutputsManager({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Pratinjau</TableHead>
-                <TableHead>Template &amp; Sesi</TableHead>
-                <TableHead>Perangkat</TableHead>
-                <TableHead>Media</TableHead>
-                <TableHead>Ukuran</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Waktu</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
+                <TableHead>{t("outputs.colPreview")}</TableHead>
+                <TableHead>{t("outputs.colTemplateSession")}</TableHead>
+                <TableHead>{t("outputs.colDevice")}</TableHead>
+                <TableHead>{t("outputs.colMedia")}</TableHead>
+                <TableHead>{t("outputs.colSize")}</TableHead>
+                <TableHead>{t("outputs.colStatus")}</TableHead>
+                <TableHead>{t("outputs.colTime")}</TableHead>
+                <TableHead className="text-right">{t("outputs.colAction")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pagedOutputs.map((item) => {
                 const active = isOutputActive(item.expires_at, nowMs);
                 const deviceName = item.device_id
-                  ? (deviceNameById[item.device_id] ?? "Perangkat dihapus")
+                  ? (deviceNameById[item.device_id] ?? t("outputs.deviceDeleted"))
                   : "-";
-                const mediaSummary = formatMediaSummary(item);
+                const mediaSummary = formatMediaSummary(item, t);
 
                 return (
                   <TableRow key={item.id}>
@@ -771,11 +779,11 @@ export function SharedOutputsManager({
                             active ? "bg-emerald-500" : "bg-muted-foreground/50"
                           }`}
                         />
-                        {formatRemaining(item.expires_at, nowMs)}
+                        {formatRemaining(item.expires_at, nowMs, t)}
                       </span>
                     </TableCell>
                     <TableCell className="text-xs tabular-nums text-muted-foreground">
-                      {formatWibDateTime(item.created_at)}
+                      {formatWibDateTime(item.created_at, locale)}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="inline-flex items-center gap-1">
@@ -784,7 +792,7 @@ export function SharedOutputsManager({
                           variant="ghost"
                           size="sm"
                           onClick={() => handleCopyShareUrl(item.share_url)}
-                          aria-label="Salin Link"
+                          aria-label={t("outputs.copyLink")}
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </Button>
@@ -793,7 +801,7 @@ export function SharedOutputsManager({
                           variant="ghost"
                           size="sm"
                           onClick={() => setPreviewTarget(item)}
-                          aria-label="Pratinjau"
+                          aria-label={t("outputs.previewShort")}
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </Button>
@@ -802,7 +810,7 @@ export function SharedOutputsManager({
                           variant="ghost"
                           size="sm"
                           asChild
-                          aria-label="Buka halaman share"
+                          aria-label={t("outputs.openShareAria")}
                         >
                           <a
                             href={item.share_url}
@@ -817,7 +825,7 @@ export function SharedOutputsManager({
                           variant="ghost"
                           size="sm"
                           onClick={() => setDeleteTarget(item)}
-                          aria-label="Hapus"
+                          aria-label={t("outputs.deleteShort")}
                           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -854,7 +862,7 @@ export function SharedOutputsManager({
               <DialogHeader>
                 <DialogTitle>{previewTarget.template_name}</DialogTitle>
                 <DialogDescription>
-                  Session ID:{" "}
+                  {t("outputs.sessionId")}{" "}
                   <span className="font-mono">{previewTarget.session_id}</span>
                 </DialogDescription>
               </DialogHeader>
@@ -873,22 +881,22 @@ export function SharedOutputsManager({
 
                 <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
                   <div className="rounded-lg border border-border p-2.5">
-                    <span className="text-muted-foreground">Perangkat</span>
+                    <span className="text-muted-foreground">{t("outputs.device")}</span>
                     <p className="mt-0.5 font-semibold text-foreground">
                       {previewTarget.device_id
                         ? (deviceNameById[previewTarget.device_id] ??
-                          "Perangkat dihapus")
-                        : "Perangkat dihapus"}
+                          t("outputs.deviceDeleted"))
+                        : t("outputs.deviceDeleted")}
                     </p>
                   </div>
                   <div className="rounded-lg border border-border p-2.5">
-                    <span className="text-muted-foreground">Dibuat</span>
+                    <span className="text-muted-foreground">{t("outputs.created")}</span>
                     <p className="mt-0.5 font-semibold text-foreground">
-                      {formatWibDateTime(previewTarget.created_at)}
+                      {formatWibDateTime(previewTarget.created_at, locale)}
                     </p>
                   </div>
                   <div className="rounded-lg border border-border p-2.5">
-                    <span className="text-muted-foreground">Ukuran Total</span>
+                    <span className="text-muted-foreground">{t("outputs.totalSizeLabel")}</span>
                     <p className="mt-0.5 font-semibold text-foreground">
                       {formatBytes(previewTarget.total_size_bytes)}
                     </p>
@@ -904,7 +912,7 @@ export function SharedOutputsManager({
                         rel="noopener noreferrer"
                       >
                         <ImageIcon className="h-3.5 w-3.5" />
-                        Strip Foto
+                        {t("outputs.photoStrip")}
                       </a>
                     </Button>
                   )}
@@ -916,7 +924,7 @@ export function SharedOutputsManager({
                         rel="noopener noreferrer"
                       >
                         <Film className="h-3.5 w-3.5" />
-                        Live Video
+                        {t("outputs.liveVideo")}
                       </a>
                     </Button>
                   )}
@@ -928,7 +936,7 @@ export function SharedOutputsManager({
                         rel="noopener noreferrer"
                       >
                         <Clapperboard className="h-3.5 w-3.5" />
-                        Live Reel
+                        {t("outputs.liveReel")}
                       </a>
                     </Button>
                   )}
@@ -940,7 +948,7 @@ export function SharedOutputsManager({
                         rel="noopener noreferrer"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
-                        Loop GIF
+                        {t("outputs.loopGif")}
                       </a>
                     </Button>
                   )}
@@ -952,7 +960,7 @@ export function SharedOutputsManager({
                         rel="noopener noreferrer"
                       >
                         <Images className="h-3.5 w-3.5" />
-                        Foto {idx + 1}
+                        {t("outputs.photoN", { n: idx + 1 })}
                       </a>
                     </Button>
                   ))}
@@ -966,7 +974,7 @@ export function SharedOutputsManager({
                   onClick={() => handleCopyShareUrl(previewTarget.share_url)}
                 >
                   <Copy className="h-4 w-4" />
-                  Salin Link
+                  {t("outputs.copyLink")}
                 </Button>
                 <Button
                   type="button"
@@ -974,7 +982,7 @@ export function SharedOutputsManager({
                   onClick={() => setDeleteTarget(previewTarget)}
                 >
                   <Trash2 className="h-4 w-4" />
-                  Hapus Permanen
+                  {t("outputs.deletePermanent")}
                 </Button>
               </DialogFooter>
             </>
@@ -990,14 +998,13 @@ export function SharedOutputsManager({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Hapus Output Foto?</DialogTitle>
+            <DialogTitle>{t("outputs.deleteTitle")}</DialogTitle>
             <DialogDescription>
-              Tindakan ini akan menghapus seluruh file media di Cloudflare R2
-              untuk sesi{" "}
+              {t("outputs.deleteDescBefore")}{" "}
               <span className="font-mono font-semibold">
                 {deleteTarget?.session_id}
               </span>{" "}
-              dan link berbagi publik akan langsung berhenti berfungsi.
+              {t("outputs.deleteDescAfter")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1007,7 +1014,7 @@ export function SharedOutputsManager({
               disabled={deleting}
               onClick={() => setDeleteTarget(null)}
             >
-              Batal
+              {t("common.cancel")}
             </Button>
             <Button
               type="button"
@@ -1018,12 +1025,12 @@ export function SharedOutputsManager({
               {deleting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Menghapus...
+                  {t("outputs.deleting")}
                 </>
               ) : (
                 <>
                   <Trash2 className="h-4 w-4" />
-                  Hapus Permanen
+                  {t("outputs.deletePermanent")}
                 </>
               )}
             </Button>

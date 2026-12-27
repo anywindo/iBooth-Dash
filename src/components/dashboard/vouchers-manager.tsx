@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatIdr } from "@/lib/utils";
+import { localeToBcp47 } from "@/lib/i18n/config";
 import type { Voucher, VoucherDiscountType } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
+import { useI18n } from "@/components/i18n-provider";
 import { Check, ChevronDown, Copy, Shuffle, TicketPercent, Trash2 } from "lucide-react";
 
 function randomCode(): string {
@@ -32,6 +34,7 @@ export function VouchersManager({
   initialVouchers: Voucher[];
   devices: Array<{ id: string; device_name: string }>;
 }) {
+  const { t, locale } = useI18n();
   const [vouchers, setVouchers] = useState<Voucher[]>(initialVouchers);
   const [code, setCode] = useState("");
   const [discountType, setDiscountType] =
@@ -67,14 +70,14 @@ export function VouchersManager({
         error?: string;
       };
       if (!res.ok || !json.voucher) {
-        throw new Error(json.error || "Gagal membuat voucher");
+        throw new Error(json.error || t("vouchers.createFailed"));
       }
       setVouchers((prev) => [json.voucher!, ...prev]);
       setCode("");
-      const okMsg = `Voucher ${json.voucher.code} berhasil dibuat.`;
+      const okMsg = t("vouchers.createSuccess", { code: json.voucher.code });
       showToast(okMsg, "success");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal membuat voucher";
+      const msg = err instanceof Error ? err.message : t("vouchers.createFailed");
       showToast(msg, "error");
     } finally {
       setBusy(false);
@@ -94,18 +97,20 @@ export function VouchersManager({
         error?: string;
       };
       if (!res.ok || !json.voucher) {
-        throw new Error(json.error || "Gagal memperbarui voucher");
+        throw new Error(json.error || t("vouchers.updateFailed"));
       }
       setVouchers((prev) =>
         prev.map((v) => (v.id === json.voucher!.id ? json.voucher! : v))
       );
       showToast(
-        `Voucher ${json.voucher.code} ${json.voucher.is_active ? "diaktifkan" : "dinonaktifkan"}.`,
+        json.voucher.is_active
+          ? t("vouchers.activated", { code: json.voucher.code })
+          : t("vouchers.deactivated", { code: json.voucher.code }),
         "success"
       );
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal memperbarui voucher";
+        err instanceof Error ? err.message : t("vouchers.updateFailed");
       showToast(msg, "error");
     } finally {
       setBusyRowId(null);
@@ -120,14 +125,14 @@ export function VouchersManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(json.error || "Gagal menghapus voucher");
+        throw new Error(json.error || t("vouchers.deleteFailed"));
       }
       setVouchers((prev) => prev.filter((v) => v.id !== voucher.id));
-      const okMsg = `Voucher ${voucher.code} dihapus.`;
+      const okMsg = t("vouchers.deleteSuccess", { code: voucher.code });
       showToast(okMsg, "success");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal menghapus voucher";
+        err instanceof Error ? err.message : t("vouchers.deleteFailed");
       showToast(msg, "error");
     } finally {
       setBusyRowId(null);
@@ -138,7 +143,7 @@ export function VouchersManager({
     try {
       await navigator.clipboard.writeText(voucher.code);
       setCopiedId(voucher.id);
-      showToast(`Kode voucher ${voucher.code} disalin.`, "success");
+      showToast(t("vouchers.copySuccess", { code: voucher.code }), "success");
       setTimeout(() => {
         setCopiedId((cur) => (cur === voucher.id ? null : cur));
       }, 1500);
@@ -150,18 +155,18 @@ export function VouchersManager({
   return (
     <div className="space-y-6">
       <form onSubmit={handleCreate}>
-        <HigSettingsSection title="Buat Voucher Baru">
+        <HigSettingsSection title={t("vouchers.createTitle")}>
           <HigSettingsRow
             icon={<TicketPercent className="h-4 w-4" />}
-            label="Kode Voucher"
-            description="Huruf kapital & angka, mis. SNAP50 atau GRATIS"
+            label={t("vouchers.codeLabel")}
+            description={t("vouchers.codeDesc")}
             htmlFor="voucherCode"
           >
             <div className="flex w-full items-center gap-2 sm:w-auto">
               <Input
                 id="voucherCode"
                 required
-                placeholder="SNAP50 / GRATIS"
+                placeholder={t("vouchers.codePlaceholder")}
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 className="w-full font-mono uppercase sm:w-48"
@@ -170,21 +175,21 @@ export function VouchersManager({
                 type="button"
                 variant="outline"
                 onClick={() => setCode(randomCode())}
-                title="Buat kode acak"
+                title={t("vouchers.randomTitle")}
                 className="shrink-0"
               >
                 <Shuffle className="h-4 w-4" />
-                Acak
+                {t("vouchers.random")}
               </Button>
             </div>
           </HigSettingsRow>
 
           <HigSettingsRow
-            label="Jenis Diskon"
-            description="Pilih sesi gratis, potongan nominal, atau persen"
+            label={t("vouchers.discountType")}
+            description={t("vouchers.discountTypeDesc")}
           >
             <HigSegmented
-              ariaLabel="Jenis diskon"
+              ariaLabel={t("vouchers.discountTypeAria")}
               value={discountType}
               onChange={(val) => {
                 setDiscountType(val);
@@ -192,9 +197,9 @@ export function VouchersManager({
                 else if (val === "fixed") setDiscountValue("10000");
               }}
               options={[
-                { value: "free", label: "Gratis" },
-                { value: "fixed", label: "Potongan Rp" },
-                { value: "percent", label: "Diskon %" },
+                { value: "free", label: t("vouchers.free") },
+                { value: "fixed", label: t("vouchers.fixed") },
+                { value: "percent", label: t("vouchers.percent") },
               ]}
             />
           </HigSettingsRow>
@@ -203,13 +208,13 @@ export function VouchersManager({
             <HigSettingsRow
               label={
                 discountType === "percent"
-                  ? "Persentase Diskon (%)"
-                  : "Nominal Potongan (IDR)"
+                  ? t("vouchers.percentLabel")
+                  : t("vouchers.fixedLabel")
               }
               description={
                 discountType === "percent"
-                  ? "Antara 1 hingga 100%"
-                  : "Minimal Rp 1.000"
+                  ? t("vouchers.percentDesc")
+                  : t("vouchers.fixedDesc")
               }
               htmlFor="voucherDiscountValue"
             >
@@ -228,8 +233,8 @@ export function VouchersManager({
           )}
 
           <HigSettingsRow
-            label="Kuota Pemakaian"
-            description="Maksimal jumlah penggunaan kode voucher"
+            label={t("vouchers.quota")}
+            description={t("vouchers.quotaDesc")}
             htmlFor="voucherMaxUses"
           >
             <Input
@@ -245,19 +250,19 @@ export function VouchersManager({
           </HigSettingsRow>
 
           <HigSettingsRow
-            label="Target Perangkat"
-            description="Berlaku untuk semua mesin atau satu mesin tertentu"
+            label={t("vouchers.targetDevice")}
+            description={t("vouchers.targetDeviceDesc")}
             htmlFor="voucherDeviceId"
           >
             <div className="relative w-full sm:w-56">
               <select
                 id="voucherDeviceId"
-                aria-label="Target perangkat voucher"
+                aria-label={t("vouchers.targetDeviceAria")}
                 value={deviceId}
                 onChange={(e) => setDeviceId(e.target.value)}
                 className="h-12 w-full cursor-pointer appearance-none truncate rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="">Semua Mesin</option>
+                <option value="">{t("vouchers.allMachines")}</option>
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.device_name}
@@ -272,14 +277,14 @@ export function VouchersManager({
           </HigSettingsRow>
 
           <HigSettingsRow
-            label="Tanggal Kedaluwarsa"
-            description="Opsional — kosongkan jika tanpa batas waktu"
+            label={t("vouchers.expires")}
+            description={t("vouchers.expiresDesc")}
             htmlFor="voucherExpiresAt"
           >
             <Input
               id="voucherExpiresAt"
               type="date"
-              aria-label="Tanggal kedaluwarsa"
+              aria-label={t("vouchers.expiresAria")}
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}
               className="w-full sm:w-48"
@@ -290,7 +295,7 @@ export function VouchersManager({
             <div className="flex justify-end">
               <Button type="submit" disabled={busy}>
                 <TicketPercent className="h-4 w-4" />
-                {busy ? "Menyimpan..." : "Buat Voucher"}
+                {busy ? t("vouchers.saving") : t("vouchers.create")}
               </Button>
             </div>
           </HigSettingsRow>
@@ -298,33 +303,47 @@ export function VouchersManager({
       </form>
 
       <HigSettingsSection
-        title="Daftar Voucher"
-        footer="Pelanggan dapat memasukkan kode voucher di layar pembayaran QRIS kiosk."
+        title={t("vouchers.listTitle")}
+        footer={t("vouchers.listFooter")}
       >
         {vouchers.length === 0 ? (
           <HigSettingsRow
-            label="Belum ada kode voucher"
-            description="Buat kode gratis atau diskon di atas untuk promosi event."
+            label={t("vouchers.emptyTitle")}
+            description={t("vouchers.emptyDesc")}
           />
         ) : (
           vouchers.map((v) => {
             const descParts: string[] = [];
-            if (v.discount_type === "free") descParts.push("Gratis 100%");
+            if (v.discount_type === "free") descParts.push(t("vouchers.freeFull"));
             else if (v.discount_type === "fixed")
-              descParts.push(`Diskon ${formatIdr(v.discount_value)}`);
-            else descParts.push(`Diskon ${v.discount_value}%`);
+              descParts.push(
+                t("vouchers.discountFixed", { value: formatIdr(v.discount_value) })
+              );
+            else
+              descParts.push(
+                t("vouchers.discountPercent", { value: v.discount_value })
+              );
 
-            descParts.push(`Dipakai ${v.used_count}/${v.max_uses}`);
+            descParts.push(
+              t("vouchers.used", { used: v.used_count, max: v.max_uses })
+            );
             if (v.device_id) {
-              descParts.push(deviceNameById.get(v.device_id) ?? "Mesin tertentu");
+              descParts.push(
+                deviceNameById.get(v.device_id) ?? t("vouchers.specificMachine")
+              );
             } else {
-              descParts.push("Semua mesin");
+              descParts.push(t("vouchers.allMachinesLower"));
             }
             if (v.expires_at) {
               descParts.push(
-                `Exp ${new Date(v.expires_at).toLocaleDateString("id-ID", {
-                  timeZone: "Asia/Jakarta",
-                })}`
+                t("vouchers.exp", {
+                  date: new Date(v.expires_at).toLocaleDateString(
+                    localeToBcp47(locale),
+                    {
+                      timeZone: "Asia/Jakarta",
+                    }
+                  ),
+                })
               );
             }
 
@@ -338,7 +357,7 @@ export function VouchersManager({
                     <button
                       type="button"
                       onClick={() => copyCode(v)}
-                      aria-label={`Salin kode ${v.code}`}
+                      aria-label={t("vouchers.copyAria", { code: v.code })}
                       className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground"
                     >
                       {copiedId === v.id ? (
@@ -355,7 +374,7 @@ export function VouchersManager({
                   <HigSwitch
                     checked={v.is_active}
                     disabled={busyRowId === v.id}
-                    ariaLabel={`Aktifkan voucher ${v.code}`}
+                    ariaLabel={t("vouchers.toggleAria", { code: v.code })}
                     onChange={() => handleToggleActive(v)}
                   />
                   <Button
@@ -366,7 +385,7 @@ export function VouchersManager({
                     className="h-10 rounded-[10px] px-3"
                   >
                     <Trash2 className="h-4 w-4" />
-                    Hapus
+                    {t("vouchers.delete")}
                   </Button>
                 </div>
               </HigSettingsRow>

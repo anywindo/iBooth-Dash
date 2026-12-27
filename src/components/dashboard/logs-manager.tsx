@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
+import { localeToBcp47, type Locale } from "@/lib/i18n/config";
 import type {
   CommandStatus,
   CommandType,
@@ -25,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { showToast } from "@/components/ui/toast";
+import { useI18n } from "@/components/i18n-provider";
 import {
   ChevronDown,
   Search,
@@ -33,34 +35,39 @@ import {
 type LogTab = "usage" | "commands";
 type UsageFilter = "all" | DeviceUsageEventType;
 type CommandFilter = "all" | CommandStatus;
+type Translate = (
+  key: string,
+  vars?: Record<string, string | number>
+) => string;
 
 function formatCommandLabel(
   commandType: CommandType,
+  t: Translate,
   payload?: Record<string, unknown> | null
 ): string {
   switch (commandType) {
     case "grant_free_session": {
       const count = Math.max(1, Number(payload?.count) || 1);
-      return `${count} Sesi Gratis`;
+      return t("logs.cmdFreeSessions", { count });
     }
     case "reset_to_idle":
-      return "Reset Layar";
+      return t("logs.cmdResetScreen");
     case "test_print":
-      return "Test Print";
+      return t("logs.cmdTestPrint");
     case "test_camera":
-      return "Tes Kamera";
+      return t("logs.cmdTestCamera");
     case "reload_ui":
-      return "Reload UI";
+      return t("logs.cmdReloadUi");
     case "restart_app":
-      return "Restart App";
+      return t("logs.cmdRestartApp");
     case "unlock_settings": {
       const mins = Math.max(1, Number(payload?.minutes) || 5);
-      return `Unlock Setelan (${mins} mnt)`;
+      return t("logs.cmdUnlockSettings", { mins });
     }
     case "force_logout":
-      return "Force Logout";
+      return t("logs.cmdForceLogout");
     case "sync_local_templates":
-      return "Sinkronkan Template Lokal";
+      return t("logs.cmdSyncTemplates");
     case "update_hardware_settings": {
       if (
         payload?.brandingOptions &&
@@ -69,7 +76,7 @@ function formatCommandLabel(
         !payload?.exportSettings &&
         !payload?.kioskOptions
       ) {
-        return "Update Branding";
+        return t("logs.cmdUpdateBranding");
       }
       if (
         payload?.kioskOptions &&
@@ -78,7 +85,14 @@ function formatCommandLabel(
         !payload?.exportSettings &&
         !payload?.brandingOptions
       ) {
-        return "Update Mode Kiosk";
+        const options = payload.kioskOptions;
+        const kioskActive =
+          options && typeof options === "object" && !Array.isArray(options)
+            ? (options as Record<string, unknown>).kioskActive
+            : null;
+        if (kioskActive === true) return t("logs.cmdEnterKioskMode");
+        if (kioskActive === false) return t("logs.cmdExitKioskMode");
+        return t("logs.cmdUpdateKioskMode");
       }
       if (
         payload?.exportSettings &&
@@ -86,22 +100,22 @@ function formatCommandLabel(
         !payload?.printerSettings &&
         !payload?.kioskOptions
       ) {
-        return "Update Setelan Ekspor";
+        return t("logs.cmdUpdateExport");
       }
       if (payload?.cameraSettings && !payload?.printerSettings) {
-        return "Update Kamera";
+        return t("logs.cmdUpdateCamera");
       }
       if (payload?.printerSettings && !payload?.cameraSettings) {
-        return "Update Printer";
+        return t("logs.cmdUpdatePrinter");
       }
-      return "Update Hardware";
+      return t("logs.cmdUpdateHardware");
     }
   }
 }
 
-function formatWibShort(iso: string | null): string {
+function formatWibShort(iso: string | null, locale: Locale): string {
   if (!iso) return "-";
-  return new Date(iso).toLocaleString("id-ID", {
+  return new Date(iso).toLocaleString(localeToBcp47(locale), {
     timeZone: "Asia/Jakarta",
     day: "2-digit",
     month: "short",
@@ -110,12 +124,15 @@ function formatWibShort(iso: string | null): string {
   });
 }
 
-function formatUptime(seconds: number | null | undefined): string {
+function formatUptime(
+  seconds: number | null | undefined,
+  t: Translate
+): string {
   if (seconds == null || seconds < 0) return "-";
   const hrs = Math.floor(seconds / 3600);
   const mins = Math.floor((seconds % 3600) / 60);
-  if (hrs > 0) return `${hrs}j ${mins}m`;
-  return `${mins}m`;
+  if (hrs > 0) return t("logs.uptimeHourMin", { hrs, mins });
+  return t("logs.uptimeMin", { mins });
 }
 
 function formatDiskGb(mb: number | null | undefined): string {
@@ -124,58 +141,64 @@ function formatDiskGb(mb: number | null | undefined): string {
   return `${mb} MB`;
 }
 
-function usageEventMeta(eventType: DeviceUsageEventType): {
+function usageEventMeta(
+  eventType: DeviceUsageEventType,
+  t: Translate
+): {
   label: string;
   badgeClass: string;
 } {
   switch (eventType) {
     case "print":
       return {
-        label: "Cetak",
+        label: t("logs.eventPrint"),
         badgeClass: "bg-[var(--accent-soft)] text-primary",
       };
     case "online":
       return {
-        label: "Online",
+        label: t("logs.eventOnline"),
         badgeClass: "bg-[hsl(var(--ok-bg))] text-[hsl(var(--ok-fg))]",
       };
     case "offline":
       return {
-        label: "Offline",
+        label: t("logs.eventOffline"),
         badgeClass: "bg-secondary text-muted-foreground",
       };
     case "mode_change":
       return {
-        label: "Mode",
+        label: t("logs.eventMode"),
         badgeClass: "bg-[hsl(var(--warn-bg))] text-[hsl(var(--warn-fg))]",
       };
     case "hardware_alert":
       return {
-        label: "Alert",
+        label: t("logs.eventAlert"),
         badgeClass: "bg-[hsl(var(--err-bg))] text-destructive",
       };
     case "session":
       return {
-        label: "Sesi",
+        label: t("logs.eventSession"),
         badgeClass: "bg-[var(--accent-soft)] text-primary",
       };
     case "heartbeat":
     default:
       return {
-        label: "Snapshot",
+        label: t("logs.eventSnapshot"),
         badgeClass: "bg-secondary text-muted-foreground",
       };
   }
 }
 
-function formatUsageDetail(metadata: Record<string, unknown> | null): string {
+function formatUsageDetail(
+  metadata: Record<string, unknown> | null,
+  t: Translate
+): string {
   const m = metadata || {};
   const parts: string[] = [];
   if (typeof m.diskFreeMb === "number") {
-    parts.push(`Disk ${formatDiskGb(m.diskFreeMb)}`);
+    parts.push(t("logs.disk", { value: formatDiskGb(m.diskFreeMb) }));
   }
   if (typeof m.uptimeSeconds === "number") {
-    parts.push(`Uptime ${formatUptime(m.uptimeSeconds)}`);
+    parts.push(t("logs.uptime", { value: formatUptime(m.uptimeSeconds, t) }));
   }
   if (typeof m.printerName === "string" && m.printerName) {
     parts.push(m.printerName);
@@ -183,17 +206,29 @@ function formatUsageDetail(metadata: Record<string, unknown> | null): string {
   return parts.length > 0 ? parts.join(" · ") : "-";
 }
 
-function commandStatusText(status: CommandStatus): {
+function commandStatusText(
+  status: CommandStatus,
+  t: Translate
+): {
   label: string;
   className: string;
 } {
   switch (status) {
     case "acknowledged":
-      return { label: "Diterima", className: "text-[hsl(var(--ok-fg))]" };
+      return {
+        label: t("logs.statusAcknowledged"),
+        className: "text-[hsl(var(--ok-fg))]",
+      };
     case "pending":
-      return { label: "Pending", className: "text-[hsl(var(--warn-fg))]" };
+      return {
+        label: t("logs.statusPending"),
+        className: "text-[hsl(var(--warn-fg))]",
+      };
     case "expired":
-      return { label: "Kedaluwarsa", className: "text-muted-foreground" };
+      return {
+        label: t("logs.statusExpired"),
+        className: "text-muted-foreground",
+      };
   }
 }
 
@@ -208,6 +243,7 @@ export function LogsManager({
   initialCommands: DeviceCommand[];
   initialUsageLogs: DeviceUsageLog[];
 }) {
+  const { t, locale } = useI18n();
   const [devices, setDevices] = useState<KioskDevice[]>(initialDevices);
   const [commands, setCommands] = useState<DeviceCommand[]>(initialCommands);
   const [usageLogs, setUsageLogs] =
@@ -371,7 +407,11 @@ export function LogsManager({
       if (commandFilter !== "all" && cmd.status !== commandFilter) return false;
       if (q) {
         const devName = (deviceNameById.get(cmd.device_id) ?? "").toLowerCase();
-        const label = formatCommandLabel(cmd.command_type, cmd.payload).toLowerCase();
+        const label = formatCommandLabel(
+          cmd.command_type,
+          t,
+          cmd.payload
+        ).toLowerCase();
         const note =
           typeof cmd.payload?.note === "string"
             ? cmd.payload.note.toLowerCase()
@@ -382,7 +422,7 @@ export function LogsManager({
       }
       return true;
     });
-  }, [commands, deviceFilter, commandFilter, query, deviceNameById]);
+  }, [commands, deviceFilter, commandFilter, query, deviceNameById, t]);
 
   const activeCount =
     activeTab === "usage" ? filteredUsageLogs.length : filteredCommands.length;
@@ -412,11 +452,11 @@ export function LogsManager({
       };
       if (res.status === 404) {
         setCommands((prev) => prev.filter((c) => c.id !== cmd.id));
-        showToast("Perintah sudah tidak aktif.", "info");
+        showToast(t("logs.commandInactive"), "info");
         return;
       }
       if (!res.ok || !json.command) {
-        throw new Error(json.error || "Gagal membatalkan perintah");
+        throw new Error(json.error || t("logs.cancelFailed"));
       }
       setCommands((prev) =>
         prev.map((c) => (c.id === json.command!.id ? json.command! : c))
@@ -424,25 +464,47 @@ export function LogsManager({
       if (json.alreadyResolved) {
         showToast(
           json.command.status === "acknowledged"
-            ? `Perintah ${formatCommandLabel(cmd.command_type, cmd.payload)} sudah diterima oleh kiosk.`
-            : `Perintah ${formatCommandLabel(cmd.command_type, cmd.payload)} sudah kedaluwarsa.`,
+            ? t("logs.commandAcknowledged", {
+                command: formatCommandLabel(cmd.command_type, t, cmd.payload),
+              })
+            : t("logs.commandExpired", {
+                command: formatCommandLabel(cmd.command_type, t, cmd.payload),
+              }),
           "info"
         );
       } else {
         showToast(
-          `Perintah ${formatCommandLabel(cmd.command_type, cmd.payload)} dibatalkan.`,
+          t("logs.commandCancelled", {
+            command: formatCommandLabel(cmd.command_type, t, cmd.payload),
+          }),
           "success"
         );
       }
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal membatalkan perintah",
+        err instanceof Error ? err.message : t("logs.cancelFailed"),
         "error"
       );
     } finally {
       setBusyCmdId(null);
     }
   }
+
+  const usageFilterPills: Array<{ value: UsageFilter; label: string }> = [
+    { value: "all", label: t("logs.filterAll") },
+    { value: "print", label: t("logs.eventPrint") },
+    { value: "online", label: t("logs.eventOnline") },
+    { value: "mode_change", label: t("logs.eventMode") },
+    { value: "hardware_alert", label: t("logs.eventAlert") },
+    { value: "heartbeat", label: t("logs.eventSnapshot") },
+  ];
+
+  const commandFilterPills: Array<{ value: CommandFilter; label: string }> = [
+    { value: "all", label: t("logs.filterAll") },
+    { value: "pending", label: t("logs.statusPending") },
+    { value: "acknowledged", label: t("logs.statusAcknowledged") },
+    { value: "expired", label: t("logs.statusExpired") },
+  ];
 
   return (
     <div className="space-y-4">
@@ -452,7 +514,7 @@ export function LogsManager({
           <div className="relative w-full sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Cari aktivitas atau perintah..."
+              placeholder={t("logs.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="h-12 rounded-[12px] pl-11 text-sm"
@@ -462,12 +524,12 @@ export function LogsManager({
           {devices.length > 0 && (
             <div className="relative w-full sm:w-56">
               <select
-                aria-label="Filter perangkat"
+                aria-label={t("logs.filterDeviceAria")}
                 value={deviceFilter}
                 onChange={(e) => setDeviceFilter(e.target.value)}
                 className="h-12 w-full cursor-pointer appearance-none truncate rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="all">Semua Perangkat</option>
+                <option value="all">{t("logs.allDevices")}</option>
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.device_name}
@@ -484,16 +546,7 @@ export function LogsManager({
 
         <div className="flex flex-wrap gap-2">
           {activeTab === "usage"
-            ? (
-                [
-                  { value: "all", label: "Semua" },
-                  { value: "print", label: "Cetak" },
-                  { value: "online", label: "Online" },
-                  { value: "mode_change", label: "Mode" },
-                  { value: "hardware_alert", label: "Alert" },
-                  { value: "heartbeat", label: "Snapshot" },
-                ] as const
-              ).map((item) => (
+            ? usageFilterPills.map((item) => (
                 <button
                   key={item.value}
                   type="button"
@@ -505,14 +558,7 @@ export function LogsManager({
                   {item.label} ({usageCounts[item.value]})
                 </button>
               ))
-            : (
-                [
-                  { value: "all", label: "Semua" },
-                  { value: "pending", label: "Pending" },
-                  { value: "acknowledged", label: "Diterima" },
-                  { value: "expired", label: "Kedaluwarsa" },
-                ] as const
-              ).map((item) => (
+            : commandFilterPills.map((item) => (
                 <button
                   key={item.value}
                   type="button"
@@ -529,24 +575,24 @@ export function LogsManager({
         <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-full overflow-x-auto">
             <HigSegmented
-              ariaLabel="Kategori log"
+              ariaLabel={t("logs.categoryAria")}
               value={activeTab}
               onChange={setActiveTab}
               options={[
                 {
                   value: "usage",
-                  label: `Penggunaan Mesin (${usageCounts.all})`,
+                  label: t("logs.usageTab", { count: usageCounts.all }),
                 },
                 {
                   value: "commands",
-                  label: `Riwayat Perintah (${commandCounts.all})`,
+                  label: t("logs.commandsTab", { count: commandCounts.all }),
                 },
               ]}
             />
           </div>
 
           <p className="text-xs font-medium text-muted-foreground tabular-nums">
-            {activeCount} entri ditampilkan
+            {t("logs.entriesShown", { count: activeCount })}
           </p>
         </div>
       </div>
@@ -575,7 +621,7 @@ export function LogsManager({
                             {d.device_name}
                           </p>
                           <p className="truncate text-[11px] text-muted-foreground">
-                            {d.os_platform || "Desktop"}
+                            {d.os_platform || t("logs.desktopFallback")}
                             {d.app_version ? ` · v${d.app_version}` : ""}
                           </p>
                         </div>
@@ -586,14 +632,14 @@ export function LogsManager({
                               : "bg-secondary text-muted-foreground"
                           }`}
                         >
-                          {online ? "Online" : "Offline"}
+                          {online ? t("logs.online") : t("logs.offline")}
                         </span>
                       </div>
 
                       <div className="grid grid-cols-4 gap-2 rounded-[10px] border border-border bg-secondary/40 p-2.5 text-center">
                         <div>
                           <p className="text-[10px] font-semibold uppercase text-muted-foreground">
-                            Cetak
+                            {t("logs.prints")}
                           </p>
                           <p className="text-sm font-bold tabular-nums text-foreground">
                             {d.print_count}
@@ -601,7 +647,7 @@ export function LogsManager({
                         </div>
                         <div>
                           <p className="text-[10px] font-semibold uppercase text-muted-foreground">
-                            Kertas
+                            {t("logs.paper")}
                           </p>
                           <p className="text-sm font-bold tabular-nums text-foreground">
                             {remainingPaper !== null ? `~${remainingPaper}` : "-"}
@@ -609,7 +655,7 @@ export function LogsManager({
                         </div>
                         <div>
                           <p className="text-[10px] font-semibold uppercase text-muted-foreground">
-                            Disk
+                            {t("logs.diskLabel")}
                           </p>
                           <p className="text-sm font-bold tabular-nums text-foreground">
                             {formatDiskGb(d.disk_free_mb)}
@@ -617,10 +663,10 @@ export function LogsManager({
                         </div>
                         <div>
                           <p className="text-[10px] font-semibold uppercase text-muted-foreground">
-                            Uptime
+                            {t("logs.uptimeLabel")}
                           </p>
                           <p className="text-sm font-bold tabular-nums text-foreground">
-                            {formatUptime(d.uptime_seconds)}
+                            {formatUptime(d.uptime_seconds, t)}
                           </p>
                         </div>
                       </div>
@@ -634,16 +680,17 @@ export function LogsManager({
           {paginatedUsageLogs.length === 0 ? (
             <Card>
               <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                Belum ada log penggunaan mesin yang cocok.
+                {t("logs.emptyUsage")}
               </CardContent>
             </Card>
           ) : (
             <>
               <div className="space-y-2.5 md:hidden">
                 {paginatedUsageLogs.map((log) => {
-                  const meta = usageEventMeta(log.event_type);
-                  const devName = deviceNameById.get(log.device_id) ?? "Kiosk";
-                  const detail = formatUsageDetail(log.metadata);
+                  const meta = usageEventMeta(log.event_type, t);
+                  const devName =
+                    deviceNameById.get(log.device_id) ?? t("logs.kioskFallback");
+                  const detail = formatUsageDetail(log.metadata, t);
                   return (
                     <Card key={log.id}>
                       <CardContent className="space-y-2 p-4">
@@ -654,7 +701,7 @@ export function LogsManager({
                             {meta.label}
                           </span>
                           <span className="text-[11px] text-muted-foreground tabular-nums">
-                            {formatWibShort(log.created_at)}
+                            {formatWibShort(log.created_at, locale)}
                           </span>
                         </div>
                         <p className="text-sm font-semibold text-foreground">
@@ -674,18 +721,19 @@ export function LogsManager({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Jenis</TableHead>
-                      <TableHead>Perangkat</TableHead>
-                      <TableHead>Ringkasan</TableHead>
-                      <TableHead>Detail</TableHead>
-                      <TableHead>Waktu (WIB)</TableHead>
+                      <TableHead>{t("logs.colType")}</TableHead>
+                      <TableHead>{t("logs.colDevice")}</TableHead>
+                      <TableHead>{t("logs.colSummary")}</TableHead>
+                      <TableHead>{t("logs.colDetail")}</TableHead>
+                      <TableHead>{t("logs.colTime")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {paginatedUsageLogs.map((log) => {
-                      const meta = usageEventMeta(log.event_type);
+                      const meta = usageEventMeta(log.event_type, t);
                       const devName =
-                        deviceNameById.get(log.device_id) ?? "Kiosk";
+                        deviceNameById.get(log.device_id) ??
+                        t("logs.kioskFallback");
                       return (
                         <TableRow key={log.id}>
                           <TableCell>
@@ -702,10 +750,10 @@ export function LogsManager({
                             {log.summary}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground tabular-nums">
-                            {formatUsageDetail(log.metadata)}
+                            {formatUsageDetail(log.metadata, t)}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground tabular-nums">
-                            {formatWibShort(log.created_at)}
+                            {formatWibShort(log.created_at, locale)}
                           </TableCell>
                         </TableRow>
                       );
@@ -719,15 +767,16 @@ export function LogsManager({
       ) : paginatedCommands.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Tidak ada riwayat perintah yang cocok.
+            {t("logs.emptyCommands")}
           </CardContent>
         </Card>
       ) : (
         <>
           <div className="space-y-2.5 md:hidden">
             {paginatedCommands.map((cmd) => {
-              const devName = deviceNameById.get(cmd.device_id) ?? "Kiosk";
-              const st = commandStatusText(cmd.status);
+              const devName =
+                deviceNameById.get(cmd.device_id) ?? t("logs.kioskFallback");
+              const st = commandStatusText(cmd.status, t);
               const note =
                 typeof cmd.payload?.note === "string" && cmd.payload.note
                   ? cmd.payload.note
@@ -737,7 +786,7 @@ export function LogsManager({
                   <CardContent className="space-y-2 p-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-foreground">
-                        {formatCommandLabel(cmd.command_type, cmd.payload)}
+                        {formatCommandLabel(cmd.command_type, t, cmd.payload)}
                       </span>
                       <span className={`text-xs font-semibold ${st.className}`}>
                         {st.label}
@@ -751,7 +800,7 @@ export function LogsManager({
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span>{devName}</span>
                       <span className="tabular-nums">
-                        {formatWibShort(cmd.created_at)}
+                        {formatWibShort(cmd.created_at, locale)}
                       </span>
                     </div>
                     {cmd.status === "pending" && (
@@ -762,7 +811,7 @@ export function LogsManager({
                           disabled={busyCmdId === cmd.id}
                           onClick={() => cancelCommand(cmd)}
                         >
-                          Batalkan
+                          {t("logs.cancel")}
                         </Button>
                       </div>
                     )}
@@ -776,18 +825,19 @@ export function LogsManager({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Perintah</TableHead>
-                  <TableHead>Perangkat</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Dikirim (WIB)</TableHead>
-                  <TableHead>Diterima (WIB)</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  <TableHead>{t("logs.colCommand")}</TableHead>
+                  <TableHead>{t("logs.colDevice")}</TableHead>
+                  <TableHead>{t("logs.colStatus")}</TableHead>
+                  <TableHead>{t("logs.colSent")}</TableHead>
+                  <TableHead>{t("logs.colAcked")}</TableHead>
+                  <TableHead className="text-right">{t("logs.colAction")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paginatedCommands.map((cmd) => {
-                  const devName = deviceNameById.get(cmd.device_id) ?? "Kiosk";
-                  const st = commandStatusText(cmd.status);
+                  const devName =
+                    deviceNameById.get(cmd.device_id) ?? t("logs.kioskFallback");
+                  const st = commandStatusText(cmd.status, t);
                   const note =
                     typeof cmd.payload?.note === "string" && cmd.payload.note
                       ? cmd.payload.note
@@ -796,7 +846,7 @@ export function LogsManager({
                     <TableRow key={cmd.id}>
                       <TableCell>
                         <div className="text-sm font-medium text-foreground">
-                          {formatCommandLabel(cmd.command_type, cmd.payload)}
+                          {formatCommandLabel(cmd.command_type, t, cmd.payload)}
                         </div>
                         {note && (
                           <div className="text-xs text-muted-foreground">
@@ -813,10 +863,10 @@ export function LogsManager({
                         </span>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground tabular-nums">
-                        {formatWibShort(cmd.created_at)}
+                        {formatWibShort(cmd.created_at, locale)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground tabular-nums">
-                        {formatWibShort(cmd.acknowledged_at)}
+                        {formatWibShort(cmd.acknowledged_at, locale)}
                       </TableCell>
                       <TableCell className="text-right">
                         {cmd.status === "pending" ? (
@@ -826,7 +876,7 @@ export function LogsManager({
                             disabled={busyCmdId === cmd.id}
                             onClick={() => cancelCommand(cmd)}
                           >
-                            Batalkan
+                            {t("logs.cancel")}
                           </Button>
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>

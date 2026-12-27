@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -22,6 +23,7 @@ export function DataTablePagination({
   onPageChange: (page: number) => void;
   pageSizeOptions?: number[];
 }) {
+  const t = useT();
   if (totalItems === 0) return null;
 
   const startItem = (currentPage - 1) * pageSize + 1;
@@ -30,10 +32,10 @@ export function DataTablePagination({
   return (
     <div className="flex flex-col gap-3 rounded-[12px] border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
-        <span className="font-medium">Tampilkan</span>
+        <span className="font-medium">{t("common.show")}</span>
         <div className="relative">
           <select
-            aria-label="Jumlah baris per halaman"
+            aria-label={t("common.rowsPerPage")}
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
             className="h-10 cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-8 text-sm font-semibold tabular-nums text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -50,7 +52,11 @@ export function DataTablePagination({
           />
         </div>
         <span className="tabular-nums">
-          Menampilkan {startItem}–{endItem} dari {totalItems}
+          {t("common.showingRange", {
+            start: startItem,
+            end: endItem,
+            total: totalItems,
+          })}
         </span>
       </div>
 
@@ -63,7 +69,7 @@ export function DataTablePagination({
           className="h-10 rounded-[10px] px-3"
         >
           <ChevronLeft className="h-4 w-4" />
-          Prev
+          {t("common.prev")}
         </Button>
         <span className="px-2 text-xs font-semibold tabular-nums text-foreground">
           {currentPage} / {totalPages}
@@ -75,7 +81,7 @@ export function DataTablePagination({
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
           className="h-10 rounded-[10px] px-3"
         >
-          Next
+          {t("common.next")}
           <ChevronRight className="h-4 w-4" />
         </Button>
       </div>

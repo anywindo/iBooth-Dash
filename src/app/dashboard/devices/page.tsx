@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { DeviceCommand, KioskDevice } from "@/types/database";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function DevicesPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
   const [devicesRes, commandsRes] = await Promise.all([
@@ -34,8 +36,8 @@ export default async function DevicesPage() {
   return (
     <HigSettingsPane>
       <HigSettingsHeader
-        title="Perangkat Kiosk"
-        subtitle="Monitor perangkat keras, isi ulang roll kertas, dan kontrol maintenance jarak jauh."
+        title={t("pages.devicesTitle")}
+        subtitle={t("pages.devicesSubtitle")}
       />
 
       <DevicesManager

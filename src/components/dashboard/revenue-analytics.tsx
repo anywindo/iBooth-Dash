@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useT } from "@/components/i18n-provider";
 import { formatIdr } from "@/lib/utils";
 import {
   HigSegmented,
@@ -31,7 +32,9 @@ export function RevenueAnalytics({
   dailySeries30d: DailyRevenuePoint[];
   deviceRevenue30d: DeviceRevenuePoint[];
 }) {
+  const t = useT();
   const [range, setRange] = useState<"7d" | "30d">("7d");
+  const rangeLabel = range === "7d" ? t("analytics.days7") : t("analytics.days30");
 
   const activeSeries = useMemo(() => {
     return range === "7d" ? dailySeries30d.slice(-7) : dailySeries30d;
@@ -57,15 +60,15 @@ export function RevenueAnalytics({
 
   return (
     <HigSettingsSection
-      title="Analitik Omzet"
+      title={t("analytics.title")}
       action={
         <HigSegmented
-          ariaLabel="Rentang analitik omzet"
+          ariaLabel={t("analytics.rangeAria")}
           value={range}
           onChange={setRange}
           options={[
-            { value: "7d", label: "7 Hari" },
-            { value: "30d", label: "30 Hari" },
+            { value: "7d", label: t("analytics.days7") },
+            { value: "30d", label: t("analytics.days30") },
           ]}
         />
       }
@@ -74,7 +77,7 @@ export function RevenueAnalytics({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
-              Total Omzet ({range === "7d" ? "7 Hari" : "30 Hari"})
+              {t("analytics.totalRevenue", { range: rangeLabel })}
             </p>
             <p className="mt-0.5 text-lg font-extrabold tracking-tight text-foreground tabular-nums">
               {formatIdr(summary.totalIdr)}
@@ -82,7 +85,7 @@ export function RevenueAnalytics({
           </div>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
-              Transaksi Sukses
+              {t("analytics.successTx")}
             </p>
             <p className="mt-0.5 text-lg font-extrabold tracking-tight text-foreground tabular-nums">
               {summary.count}
@@ -90,7 +93,7 @@ export function RevenueAnalytics({
           </div>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
-              Sesi vs Cetak Ulang
+              {t("analytics.sessionVsReprint")}
             </p>
             <p className="mt-0.5 text-xs font-semibold text-foreground tabular-nums">
               {formatIdr(summary.sessionIdr)} ·{" "}
@@ -115,7 +118,12 @@ export function RevenueAnalytics({
               return (
                 <div
                   key={day.dateKey}
-                  title={`${day.label} (${day.dateKey}): ${formatIdr(day.totalIdr)} · ${day.count} transaksi`}
+                  title={t("analytics.dayTitle", {
+                    label: day.label,
+                    date: day.dateKey,
+                    amount: formatIdr(day.totalIdr),
+                    count: day.count,
+                  })}
                   className="group flex h-full flex-1 flex-col items-center justify-end gap-1"
                 >
                   <div className="flex w-full flex-1 items-end">
@@ -145,8 +153,8 @@ export function RevenueAnalytics({
 
       {deviceRevenue30d.length > 0 && (
         <HigSettingsRow
-          label="Omzet per Perangkat (30 Hari)"
-          description="Kontribusi tiap mesin kiosk berstatus paid"
+          label={t("analytics.perDevice")}
+          description={t("analytics.perDeviceDesc")}
           stacked
         >
           <div className="space-y-2">

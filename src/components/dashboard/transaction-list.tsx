@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { formatIdr } from "@/lib/utils";
+import { localeToBcp47, type Locale } from "@/lib/i18n/config";
 import type {
   Transaction,
   TransactionStatus,
@@ -22,6 +23,7 @@ import {
 import { HigSegmented } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
+import { useI18n } from "@/components/i18n-provider";
 import {
   Table,
   TableBody,
@@ -39,23 +41,16 @@ import {
 
 type DatePreset = "all" | "today" | "7d" | "30d" | "custom";
 
-const STATUS_FILTERS: Array<{ value: "all" | TransactionStatus; label: string }> =
-  [
-    { value: "all", label: "Semua" },
-    { value: "paid", label: "Paid" },
-    { value: "pending", label: "Pending" },
-    { value: "expired", label: "Expired" },
-    { value: "failed", label: "Failed" },
-    { value: "cancelled", label: "Cancelled" },
-  ];
-
-const DATE_PRESETS: Array<{ value: DatePreset; label: string }> = [
-  { value: "all", label: "Semua Tanggal" },
-  { value: "today", label: "Hari Ini" },
-  { value: "7d", label: "7 Hari" },
-  { value: "30d", label: "30 Hari" },
-  { value: "custom", label: "Kustom" },
+const STATUS_FILTERS: Array<"all" | TransactionStatus> = [
+  "all",
+  "paid",
+  "pending",
+  "expired",
+  "failed",
+  "cancelled",
 ];
+
+const DATE_PRESETS: DatePreset[] = ["all", "today", "7d", "30d", "custom"];
 
 function statusTextClass(status: TransactionStatus): string {
   switch (status) {
@@ -71,9 +66,9 @@ function statusTextClass(status: TransactionStatus): string {
   }
 }
 
-function formatWib(iso: string | null): string {
+function formatWib(iso: string | null, locale: Locale): string {
   if (!iso) return "-";
-  return new Date(iso).toLocaleString("id-ID", {
+  return new Date(iso).toLocaleString(localeToBcp47(locale), {
     timeZone: "Asia/Jakarta",
     day: "2-digit",
     month: "short",
@@ -82,9 +77,9 @@ function formatWib(iso: string | null): string {
   });
 }
 
-function formatWibFull(iso: string | null): string {
+function formatWibFull(iso: string | null, locale: Locale): string {
   if (!iso) return "-";
-  return new Date(iso).toLocaleString("id-ID", {
+  return new Date(iso).toLocaleString(localeToBcp47(locale), {
     timeZone: "Asia/Jakarta",
     day: "2-digit",
     month: "short",
@@ -119,6 +114,7 @@ export function TransactionList({
   deviceNameById: Record<string, string>;
   devices?: Array<{ id: string; device_name: string }>;
 }) {
+  const { t, locale } = useI18n();
   const [transactions, setTransactions] =
     useState<Transaction[]>(initialTransactions);
   const [query, setQuery] = useState("");
@@ -136,6 +132,29 @@ export function TransactionList({
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
+  const statusFilterLabels: Record<"all" | TransactionStatus, string> = {
+    all: t("transactions.statusAll"),
+    paid: t("transactions.statusPaid"),
+    pending: t("transactions.statusPending"),
+    expired: t("transactions.statusExpired"),
+    failed: t("transactions.statusFailed"),
+    cancelled: t("transactions.statusCancelled"),
+  };
+
+  const datePresetOptions = DATE_PRESETS.map((value) => ({
+    value,
+    label:
+      value === "all"
+        ? t("transactions.dateAll")
+        : value === "today"
+          ? t("transactions.dateToday")
+          : value === "7d"
+            ? t("transactions.date7d")
+            : value === "30d"
+              ? t("transactions.date30d")
+              : t("transactions.dateCustom"),
+  }));
+
   useEffect(() => {
     setPage(1);
   }, [query, statusFilter, datePreset, customFrom, customTo, deviceFilter, typeFilter, pageSize]);
@@ -152,7 +171,7 @@ export function TransactionList({
         error?: string;
       };
       if (!res.ok || !json.transaction) {
-        throw new Error(json.error || "Gagal memeriksa status Midtrans");
+        throw new Error(json.error || t("transactions.syncFailed"));
       }
       const updated = json.transaction;
       setTransactions((prev) =>
@@ -161,12 +180,18 @@ export function TransactionList({
       setSelectedTx((prev) => (prev?.id === updated.id ? updated : prev));
       const okMsg =
         updated.status !== tx.status
-          ? `Status ${updated.order_id} diperbarui menjadi ${updated.status}.`
-          : `Transaksi ${updated.order_id} masih berstatus ${updated.status}.`;
+          ? t("transactions.statusUpdated", {
+              orderId: updated.order_id,
+              status: updated.status,
+            })
+          : t("transactions.statusUnchanged", {
+              orderId: updated.order_id,
+              status: updated.status,
+            });
       showToast(okMsg, "success");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal memeriksa status Midtrans";
+        err instanceof Error ? err.message : t("transactions.syncFailed");
       showToast(msg, "error");
     } finally {
       setSyncingId(null);
@@ -189,14 +214,14 @@ export function TransactionList({
           if (payload.eventType === "INSERT") {
             const added = payload.new as Transaction;
             setTransactions((prev) =>
-              prev.some((t) => t.id === added.id)
+              prev.some((item) => item.id === added.id)
                 ? prev
                 : [added, ...prev].slice(0, 1000)
             );
           } else if (payload.eventType === "UPDATE") {
             const updated = payload.new as Transaction;
             setTransactions((prev) =>
-              prev.map((t) => (t.id === updated.id ? updated : t))
+              prev.map((item) => (item.id === updated.id ? updated : item))
             );
             setSelectedTx((prev) => (prev?.id === updated.id ? updated : prev));
           }
@@ -308,27 +333,29 @@ export function TransactionList({
   function handleExportCsv() {
     const headers = [
       "Order ID",
-      "Jenis",
-      "Perangkat",
-      "Nominal (IDR)",
-      "Status",
+      t("transactions.csvType"),
+      t("transactions.csvDevice"),
+      t("transactions.csvAmount"),
+      t("transactions.csvStatus"),
       "Provider TX ID",
-      "Dibuat (WIB)",
-      "Dibayar (WIB)",
-      "Kedaluwarsa (WIB)",
+      t("transactions.csvCreated"),
+      t("transactions.csvPaid"),
+      t("transactions.csvExpires"),
     ];
     const rows = filtered.map((tx) => [
       tx.order_id,
-      tx.transaction_type === "reprint" ? "Cetak Ulang" : "Sesi",
+      tx.transaction_type === "reprint"
+        ? t("transactions.reprint")
+        : t("transactions.session"),
       tx.device_id
-        ? deviceNameById[tx.device_id] ?? "Kiosk"
-        : "Perangkat dilepas",
+        ? deviceNameById[tx.device_id] ?? t("transactions.kioskFallback")
+        : t("transactions.unboundDevice"),
       tx.amount_idr,
       tx.status,
       tx.provider_tx_id ?? "",
-      formatWibFull(tx.created_at),
-      formatWibFull(tx.paid_at),
-      formatWibFull(tx.expires_at),
+      formatWibFull(tx.created_at, locale),
+      formatWibFull(tx.paid_at, locale),
+      formatWibFull(tx.expires_at, locale),
     ]);
 
     const csv =
@@ -355,7 +382,7 @@ export function TransactionList({
           <div className="relative w-full lg:max-w-xs">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Cari order_id / provider_tx_id..."
+              placeholder={t("transactions.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="h-12 rounded-[12px] pl-11 text-sm"
@@ -365,18 +392,18 @@ export function TransactionList({
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
               <select
-                aria-label="Filter perangkat"
+                aria-label={t("transactions.filterDeviceAria")}
                 value={deviceFilter}
                 onChange={(e) => setDeviceFilter(e.target.value)}
                 className="h-12 cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="all">Semua Perangkat</option>
+                <option value="all">{t("transactions.allDevices")}</option>
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.device_name}
                   </option>
                 ))}
-                <option value="unbound">Perangkat dilepas</option>
+                <option value="unbound">{t("transactions.unboundDevice")}</option>
               </select>
               <ChevronDown
                 aria-hidden="true"
@@ -386,16 +413,16 @@ export function TransactionList({
 
             <div className="relative">
               <select
-                aria-label="Filter jenis transaksi"
+                aria-label={t("transactions.filterTypeAria")}
                 value={typeFilter}
                 onChange={(e) =>
                   setTypeFilter(e.target.value as "all" | TransactionType)
                 }
                 className="h-12 cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="all">Semua Jenis</option>
-                <option value="session">Sesi Foto</option>
-                <option value="reprint">Cetak Ulang</option>
+                <option value="all">{t("transactions.allTypes")}</option>
+                <option value="session">{t("transactions.sessionPhoto")}</option>
+                <option value="reprint">{t("transactions.reprint")}</option>
               </select>
               <ChevronDown
                 aria-hidden="true"
@@ -410,22 +437,22 @@ export function TransactionList({
               disabled={filtered.length === 0}
             >
               <Download className="h-4 w-4" />
-              Export CSV
+              {t("transactions.exportCsv")}
             </Button>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {STATUS_FILTERS.map((item) => (
+          {STATUS_FILTERS.map((value) => (
             <button
-              key={item.value}
+              key={value}
               type="button"
-              onClick={() => setStatusFilter(item.value)}
+              onClick={() => setStatusFilter(value)}
               className={`touch-filter-pill tabular-nums ${
-                statusFilter === item.value ? "is-active" : ""
+                statusFilter === value ? "is-active" : ""
               }`}
             >
-              {item.label} ({statusCounts[item.value]})
+              {statusFilterLabels[value]} ({statusCounts[value]})
             </button>
           ))}
         </div>
@@ -433,35 +460,40 @@ export function TransactionList({
         <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-full overflow-x-auto">
             <HigSegmented
-              ariaLabel="Rentang tanggal transaksi"
+              ariaLabel={t("transactions.dateRangeAria")}
               value={datePreset}
               onChange={setDatePreset}
-              options={DATE_PRESETS}
+              options={datePresetOptions}
             />
           </div>
 
           <p className="text-xs font-medium text-muted-foreground tabular-nums">
-            {filtered.length} transaksi · {paidSummary.paidCount} paid (
-            {formatIdr(paidSummary.paidTotal)})
+            {t("transactions.summary", {
+              count: filtered.length,
+              paidCount: paidSummary.paidCount,
+              amount: formatIdr(paidSummary.paidTotal),
+            })}
           </p>
         </div>
 
         {datePreset === "custom" && (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             <span className="text-xs font-semibold text-muted-foreground">
-              Rentang WIB:
+              {t("transactions.wibRange")}
             </span>
             <Input
               type="date"
-              aria-label="Dari tanggal"
+              aria-label={t("transactions.fromDateAria")}
               value={customFrom}
               onChange={(e) => setCustomFrom(e.target.value)}
               className="h-10 w-auto rounded-[10px] text-xs"
             />
-            <span className="text-xs text-muted-foreground">s/d</span>
+            <span className="text-xs text-muted-foreground">
+              {t("transactions.dateTo")}
+            </span>
             <Input
               type="date"
-              aria-label="Sampai tanggal"
+              aria-label={t("transactions.toDateAria")}
               value={customTo}
               onChange={(e) => setCustomTo(e.target.value)}
               className="h-10 w-auto rounded-[10px] text-xs"
@@ -473,7 +505,7 @@ export function TransactionList({
       {filtered.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Tidak ada transaksi yang cocok.
+            {t("transactions.empty")}
           </CardContent>
         </Card>
       ) : (
@@ -493,7 +525,7 @@ export function TransactionList({
                     <div className="flex shrink-0 items-center gap-2">
                       {tx.transaction_type === "reprint" && (
                         <span className="text-xs font-semibold text-[hsl(var(--warn-fg))]">
-                          Cetak Ulang
+                          {t("transactions.reprint")}
                         </span>
                       )}
                       <span
@@ -509,13 +541,22 @@ export function TransactionList({
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {tx.device_id
-                        ? deviceNameById[tx.device_id] ?? "Kiosk"
-                        : "Perangkat dilepas"}
+                        ? deviceNameById[tx.device_id] ??
+                          t("transactions.kioskFallback")
+                        : t("transactions.unboundDevice")}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
-                    <span>Dibuat: {formatWib(tx.created_at)}</span>
-                    <span>Bayar: {formatWib(tx.paid_at)}</span>
+                    <span>
+                      {t("transactions.created", {
+                        time: formatWib(tx.created_at, locale),
+                      })}
+                    </span>
+                    <span>
+                      {t("transactions.paidAt", {
+                        time: formatWib(tx.paid_at, locale),
+                      })}
+                    </span>
                   </div>
                   {tx.status === "pending" && (
                     <div className="flex justify-end pt-1">
@@ -531,7 +572,7 @@ export function TransactionList({
                         <RefreshCw
                           className={`h-4 w-4 ${syncingId === tx.id ? "animate-spin" : ""}`}
                         />
-                        Cek Status
+                        {t("transactions.checkStatus")}
                       </Button>
                     </div>
                   )}
@@ -544,14 +585,18 @@ export function TransactionList({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Order ID</TableHead>
-                  <TableHead>Jenis</TableHead>
-                  <TableHead>Perangkat</TableHead>
-                  <TableHead className="text-right">Nominal</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Dibuat (WIB)</TableHead>
-                  <TableHead>Dibayar (WIB)</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  <TableHead>{t("transactions.colOrderId")}</TableHead>
+                  <TableHead>{t("transactions.colType")}</TableHead>
+                  <TableHead>{t("transactions.colDevice")}</TableHead>
+                  <TableHead className="text-right">
+                    {t("transactions.colAmount")}
+                  </TableHead>
+                  <TableHead>{t("transactions.colStatus")}</TableHead>
+                  <TableHead>{t("transactions.colCreated")}</TableHead>
+                  <TableHead>{t("transactions.colPaid")}</TableHead>
+                  <TableHead className="text-right">
+                    {t("transactions.colAction")}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -567,18 +612,19 @@ export function TransactionList({
                     <TableCell>
                       {tx.transaction_type === "reprint" ? (
                         <span className="text-xs font-semibold text-[hsl(var(--warn-fg))]">
-                          Cetak Ulang
+                          {t("transactions.reprint")}
                         </span>
                       ) : (
                         <span className="text-xs text-muted-foreground">
-                          Sesi
+                          {t("transactions.session")}
                         </span>
                       )}
                     </TableCell>
                     <TableCell className="text-sm">
                       {tx.device_id
-                        ? deviceNameById[tx.device_id] ?? "Kiosk"
-                        : "Perangkat dilepas"}
+                        ? deviceNameById[tx.device_id] ??
+                          t("transactions.kioskFallback")
+                        : t("transactions.unboundDevice")}
                     </TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">
                       {formatIdr(tx.amount_idr)}
@@ -591,10 +637,10 @@ export function TransactionList({
                       </span>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground tabular-nums">
-                      {formatWib(tx.created_at)}
+                      {formatWib(tx.created_at, locale)}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground tabular-nums">
-                      {formatWib(tx.paid_at)}
+                      {formatWib(tx.paid_at, locale)}
                     </TableCell>
                     <TableCell className="text-right">
                       {tx.status === "pending" ? (
@@ -610,11 +656,11 @@ export function TransactionList({
                           <RefreshCw
                             className={`h-4 w-4 ${syncingId === tx.id ? "animate-spin" : ""}`}
                           />
-                          Cek Status
+                          {t("transactions.checkStatus")}
                         </Button>
                       ) : (
                         <span className="text-xs text-muted-foreground">
-                          Detail
+                          {t("transactions.detail")}
                         </span>
                       )}
                     </TableCell>
@@ -643,7 +689,7 @@ export function TransactionList({
       >
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Detail Transaksi</DialogTitle>
+            <DialogTitle>{t("transactions.detailTitle")}</DialogTitle>
             <DialogDescription className="font-mono text-xs">
               {selectedTx?.order_id}
             </DialogDescription>
@@ -652,57 +698,74 @@ export function TransactionList({
           {selectedTx && (
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-y-2 rounded-[10px] border border-border bg-background/60 p-3.5">
-                <span className="text-muted-foreground">Status</span>
+                <span className="text-muted-foreground">
+                  {t("transactions.colStatus")}
+                </span>
                 <span
                   className={`font-semibold capitalize ${statusTextClass(selectedTx.status)}`}
                 >
                   {selectedTx.status}
                 </span>
 
-                <span className="text-muted-foreground">Jenis</span>
+                <span className="text-muted-foreground">
+                  {t("transactions.colType")}
+                </span>
                 <span className="font-medium">
                   {selectedTx.transaction_type === "reprint"
-                    ? "Cetak Ulang"
-                    : "Sesi Photobooth"}
+                    ? t("transactions.reprint")
+                    : t("transactions.sessionBooth")}
                 </span>
 
-                <span className="text-muted-foreground">Nominal</span>
+                <span className="text-muted-foreground">
+                  {t("transactions.colAmount")}
+                </span>
                 <span className="font-bold tabular-nums">
                   {formatIdr(selectedTx.amount_idr)}
                 </span>
 
-                <span className="text-muted-foreground">Perangkat</span>
+                <span className="text-muted-foreground">
+                  {t("transactions.colDevice")}
+                </span>
                 <span className="font-medium">
                   {selectedTx.device_id
-                    ? deviceNameById[selectedTx.device_id] ?? "Kiosk"
-                    : "Perangkat dilepas"}
+                    ? deviceNameById[selectedTx.device_id] ??
+                      t("transactions.kioskFallback")
+                    : t("transactions.unboundDevice")}
                 </span>
 
-                <span className="text-muted-foreground">Provider TX ID</span>
+                <span className="text-muted-foreground">
+                  {t("transactions.providerTxId")}
+                </span>
                 <span className="break-all font-mono">
                   {selectedTx.provider_tx_id ?? "-"}
                 </span>
 
-                <span className="text-muted-foreground">Dibuat (WIB)</span>
+                <span className="text-muted-foreground">
+                  {t("transactions.colCreated")}
+                </span>
                 <span className="tabular-nums">
-                  {formatWibFull(selectedTx.created_at)}
+                  {formatWibFull(selectedTx.created_at, locale)}
                 </span>
 
-                <span className="text-muted-foreground">Dibayar (WIB)</span>
+                <span className="text-muted-foreground">
+                  {t("transactions.colPaid")}
+                </span>
                 <span className="tabular-nums">
-                  {formatWibFull(selectedTx.paid_at)}
+                  {formatWibFull(selectedTx.paid_at, locale)}
                 </span>
 
-                <span className="text-muted-foreground">Kedaluwarsa (WIB)</span>
+                <span className="text-muted-foreground">
+                  {t("transactions.colExpires")}
+                </span>
                 <span className="tabular-nums">
-                  {formatWibFull(selectedTx.expires_at)}
+                  {formatWibFull(selectedTx.expires_at, locale)}
                 </span>
               </div>
 
               {selectedTx.raw_webhook && (
                 <details className="rounded-[10px] border border-border bg-background/40 p-3">
                   <summary className="cursor-pointer font-semibold text-muted-foreground">
-                    Payload Webhook / Status Midtrans
+                    {t("transactions.webhookPayload")}
                   </summary>
                   <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-foreground">
                     {JSON.stringify(selectedTx.raw_webhook, null, 2)}
@@ -723,11 +786,11 @@ export function TransactionList({
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${syncingId === selectedTx.id ? "animate-spin" : ""}`}
                 />
-                Cek Status Midtrans
+                {t("transactions.checkStatusMidtrans")}
               </Button>
             )}
             <Button type="button" onClick={() => setSelectedTx(null)}>
-              Tutup
+              {t("common.close")}
             </Button>
           </DialogFooter>
         </DialogContent>

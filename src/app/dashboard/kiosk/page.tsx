@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Maximize2 } from "lucide-react";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { KioskDevice } from "@/types/database";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function KioskModePage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
   const { data: devices } = await admin
@@ -27,8 +29,8 @@ export default async function KioskModePage() {
     <HigSettingsPane>
       <HigSettingsHeader
         icon={<Maximize2 className="h-5 w-5" />}
-        title="Mode Kiosk"
-        subtitle="Sinkronkan dan kelola opsi Mode Kiosk, sesi, serta pembatasan fitur pada perangkat kiosk."
+        title={t("pages.kioskTitle")}
+        subtitle={t("pages.kioskSubtitle")}
       />
 
       <KioskOptionsManager

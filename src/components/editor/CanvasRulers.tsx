@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { useT } from "@/components/i18n-provider";
 
 const UNIT_CONFIG = {
   px: { steps: [25, 50, 100, 200, 500, 1000], getPpu: () => 1 },
@@ -50,6 +51,7 @@ export function CanvasRulers({
     e: React.PointerEvent<HTMLCanvasElement>
   ) => void;
 }) {
+  const t = useT();
   const rulerHRef = useRef<HTMLCanvasElement>(null);
   const rulerVRef = useRef<HTMLCanvasElement>(null);
 
@@ -190,7 +192,7 @@ export function CanvasRulers({
         type="button"
         className="ruler-corner"
         onClick={onCycleUnit}
-        title="Klik untuk ganti satuan penggaris (px / mm / in)"
+        title={t("editor.rulers.cycleUnit")}
       >
         {unit}
       </button>
@@ -198,13 +200,13 @@ export function CanvasRulers({
         ref={rulerHRef}
         className="ruler-x"
         onPointerDown={(e) => onStartCreateGuide("h", e)}
-        title="Tarik ke bawah untuk menambah guide horizontal"
+        title={t("editor.rulers.guideHorizontal")}
       />
       <canvas
         ref={rulerVRef}
         className="ruler-y"
         onPointerDown={(e) => onStartCreateGuide("v", e)}
-        title="Tarik ke kanan untuk menambah guide vertikal"
+        title={t("editor.rulers.guideVertical")}
       />
     </>
   );

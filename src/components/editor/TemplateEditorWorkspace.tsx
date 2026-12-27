@@ -43,7 +43,39 @@ import {
 import type { EditorToolId } from "./EditorToolDock";
 import { TemplateCreationWizard } from "./TemplateCreationWizard";
 import { showToast } from "@/components/ui/toast";
+import { useT } from "@/components/i18n-provider";
 import type { KioskDevice } from "@/types/database";
+
+const TEMPLATE_API_ERROR_KEYS: Record<string, string> = {
+  "Payload template harus berupa objek JSON.": "editor.validation.payloadObject",
+  "Template harus memiliki minimal 1 slot foto.": "editor.validation.minSlots",
+  "Maksimal 24 slot foto per template.": "editor.validation.maxSlots",
+  "Maksimal 120 layer per template.": "editor.validation.maxLayers",
+  "Ukuran data layer melebihi batas 1.5 MB.": "editor.validation.layersTooLarge",
+  "URL atau data frameImage tidak valid.": "editor.validation.invalidFrame",
+  "sync_mode harus bernilai all, selected, atau none.":
+    "editor.validation.invalidSyncMode",
+};
+
+function localizeTemplateApiError(
+  error: string,
+  t: (key: string, vars?: Record<string, string | number>) => string
+): string {
+  const known = TEMPLATE_API_ERROR_KEYS[error];
+  if (known) return t(known);
+  const invalidSlot = error.match(/^Slot #(\d+) tidak valid\.$/);
+  if (invalidSlot) {
+    return t("editor.validation.invalidSlot", { n: Number(invalidSlot[1]) });
+  }
+  const invalidDims = error.match(/^Dimensi slot #(\d+) tidak valid\.$/);
+  if (invalidDims) {
+    return t("editor.validation.invalidSlotDimensions", {
+      n: Number(invalidDims[1]),
+    });
+  }
+  if (error.startsWith("editor.")) return t(error);
+  return error;
+}
 
 export default function TemplateEditorWorkspace({
   scope,
@@ -57,6 +89,7 @@ export default function TemplateEditorWorkspace({
   devices?: Pick<KioskDevice, "id" | "device_name" | "device_id">[];
 }) {
   const router = useRouter();
+  const t = useT();
   const frameRef = useRef<HTMLInputElement>(null);
   const imageLayerRef = useRef<HTMLInputElement>(null);
   const replacingImageLayerIdRef = useRef<string | null>(null);
@@ -371,8 +404,8 @@ export default function TemplateEditorWorkspace({
     if (targets.length === 0) return;
     clipboardRef.current = JSON.parse(JSON.stringify(targets));
     setHasClipboard(true);
-    showToast(`${targets.length} layer disalin`, "info");
-  }, [layers, selectedLayerIds]);
+    showToast(t("editor.toast.layersCopied", { count: targets.length }), "info");
+  }, [layers, selectedLayerIds, t]);
 
   const pasteClipboardLayers = useCallback(() => {
     if (!clipboardRef.current.length) return;
@@ -529,23 +562,26 @@ export default function TemplateEditorWorkspace({
       setSelectedSlotId(result.slots[0]?.id || null);
       setSelectedLayerIds(result.slots[0]?.id ? [result.slots[0].id] : []);
       showToast(
-        `${result.message} (${result.slots.length} slot)`,
+        t("editor.toast.aiResult", {
+          message: result.message,
+          count: result.slots.length,
+        }),
         result.mode === "fallback" ? "warning" : "success"
       );
     },
-    [updateTemplate, setSelectedSlotId]
+    [updateTemplate, setSelectedSlotId, t]
   );
 
   const uploadFrameFile = useCallback(
     async (file: File) => {
       if (!file) return;
       if (!file.type.startsWith("image/")) {
-        showToast("Harap unggah file PNG, WebP, atau JPG.", "error");
+        showToast(t("editor.toast.uploadImageTypes"), "error");
         return;
       }
 
       try {
-        showToast("Mengompresi gambar frame...", "info");
+        showToast(t("editor.toast.compressingFrame"), "info");
         const compressedBlob = await compressToTransparentWebp(file, 2);
         const frameImage = await readFileAsDataUrl(compressedBlob);
         const frameSize = await readImageSize(frameImage);
@@ -559,13 +595,13 @@ export default function TemplateEditorWorkspace({
           height: preset.height,
         };
         setPan({ x: 0, y: 0 });
-        const result = await analyzeFrameSlots(frameImage, nextTemplate);
+        const result = await analyzeFrameSlots(frameImage, nextTemplate, t);
         applyAiResult(nextTemplate, result);
       } catch {
-        showToast("Gagal memproses gambar frame.", "error");
+        showToast(t("editor.toast.frameProcessFailed"), "error");
       }
     },
-    [template, setPan, applyAiResult]
+    [template, setPan, applyAiResult, t]
   );
 
   const handleImageLayerFile = useCallback(
@@ -605,17 +641,17 @@ export default function TemplateEditorWorkspace({
           setActiveTool("select");
         }
       } catch {
-        showToast("Gagal memuat gambar.", "error");
+        showToast(t("editor.toast.imageLoadFailed"), "error");
       }
     },
-    [template.width, template.height, addLayer, updateLayer]
+    [template.width, template.height, addLayer, updateLayer, t]
   );
 
   const matchSlots = useCallback(async () => {
-    showToast("Menganalisis slot frame...", "info");
-    const result = await analyzeFrameSlots(template.frameImage, template);
+    showToast(t("editor.toast.analyzingSlots"), "info");
+    const result = await analyzeFrameSlots(template.frameImage, template, t);
     applyAiResult(template, result);
-  }, [template, applyAiResult]);
+  }, [template, applyAiResult, t]);
 
   const applyLayout = useCallback(
     (cols: number, rows: number, margin: number, gap: number, radius = 0) => {
@@ -641,11 +677,15 @@ export default function TemplateEditorWorkspace({
       updateLayers([...slotLayers, ...decorative]);
       setSelection(slotLayers[0]?.id ? [slotLayers[0].id] : []);
       showToast(
-        `Layout ${cols}×${rows} diterapkan (${slotLayers.length} slot)`,
+        t("editor.toast.layoutApplied", {
+          cols,
+          rows,
+          count: slotLayers.length,
+        }),
         "success"
       );
     },
-    [template.width, template.height, layers, updateLayers, setSelection]
+    [template.width, template.height, layers, updateLayers, setSelection, t]
   );
 
   const distributeSlots = useCallback(
@@ -679,10 +719,13 @@ export default function TemplateEditorWorkspace({
     );
     updateLayers(nextLayers);
     showToast(
-      `Semua slot disamakan ke ${Math.round(w)}×${Math.round(h)}`,
+      t("editor.toast.slotsMatched", {
+        width: Math.round(w),
+        height: Math.round(h),
+      }),
       "success"
     );
-  }, [layers, selectedLayer, template.width, template.height, updateLayers]);
+  }, [layers, selectedLayer, template.width, template.height, updateLayers, t]);
 
   const applyCornerRadiusToAllSlots = useCallback(
     (nextRadius: number) => {
@@ -703,7 +746,7 @@ export default function TemplateEditorWorkspace({
     ): Promise<EditorTemplate | null> => {
       const slots = syncSlotsFromLayers(targetLayers);
       if (slots.length === 0) {
-        showToast("Tambahkan minimal 1 slot foto sebelum menyimpan.", "warning");
+        showToast(t("editor.toast.needSlot"), "warning");
         return null;
       }
 
@@ -762,7 +805,11 @@ export default function TemplateEditorWorkspace({
         };
 
         if (!res.ok || !data.template) {
-          throw new Error(data.error || "Gagal menyimpan template.");
+          throw new Error(
+            data.error
+              ? localizeTemplateApiError(data.error, t)
+              : t("editor.toast.saveFailed")
+          );
         }
 
         const saved = normalizeEditorTemplate({
@@ -780,7 +827,7 @@ export default function TemplateEditorWorkspace({
           );
         }
 
-        showToast("Template berhasil disimpan!", "success");
+        showToast(t("editor.toast.saved"), "success");
         if (showModal) {
           setShowSaveSuccessModal(true);
         }
@@ -788,13 +835,13 @@ export default function TemplateEditorWorkspace({
       } catch (err) {
         setSaveStatus("unsaved");
         showToast(
-          err instanceof Error ? err.message : "Gagal menyimpan template.",
+          err instanceof Error ? err.message : t("editor.toast.saveFailed"),
           "error"
         );
         return null;
       }
     },
-    [scope, setTemplate]
+    [scope, setTemplate, t]
   );
 
   const handleSave = useCallback(async () => {
@@ -814,22 +861,22 @@ export default function TemplateEditorWorkspace({
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(data.error || "Gagal menyinkronkan ke kiosk.");
+        throw new Error(data.error || t("editor.toast.syncFailed"));
       }
       showToast(
-        `Perintah sinkronisasi dikirim ke ${data.syncedDevices ?? 0} perangkat kiosk.`,
+        t("editor.toast.syncSent", { count: data.syncedDevices ?? 0 }),
         "success"
       );
       setShowSaveSuccessModal(false);
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal menyinkronkan ke kiosk.",
+        err instanceof Error ? err.message : t("editor.toast.syncFailed"),
         "error"
       );
     } finally {
       setSyncing(false);
     }
-  }, []);
+  }, [t]);
 
   const handleSaveAndSync = useCallback(async () => {
     const saved = await persistTemplate(template, layers, { showModal: false });
@@ -1035,7 +1082,7 @@ export default function TemplateEditorWorkspace({
         templateName={template.name}
         width={template.width}
         height={template.height}
-        presetName={selectedPreset.name}
+        presetName={t(selectedPreset.nameKey)}
         saveStatus={saveStatus}
         pastCount={pastTemplates.length}
         futureCount={futureTemplates.length}

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { KioskDevice, Transaction } from "@/types/database";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function TransactionsPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
 
@@ -46,8 +48,8 @@ export default async function TransactionsPage() {
   return (
     <HigSettingsPane>
       <HigSettingsHeader
-        title="Log Transaksi"
-        subtitle="Verifikasi cepat status pembayaran pelanggan berdasarkan Order ID."
+        title={t("pages.transactionsTitle")}
+        subtitle={t("pages.transactionsSubtitle")}
       />
 
       <TransactionList

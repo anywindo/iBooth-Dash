@@ -27,6 +27,7 @@ import { ensureGoogleFontLoaded, getGradientPoints } from "@/lib/editor/layerMod
 import { CanvasRulers, type RulerUnit } from "./CanvasRulers";
 import { EditorToolDock, type EditorToolId } from "./EditorToolDock";
 import type { EditorContextMenuState } from "./EditorContextMenu";
+import { useT } from "@/components/i18n-provider";
 
 function useLoadedImage(src: string | null | undefined, useCrossOrigin = true) {
   const [image, setImage] = useState<HTMLImageElement | null>(null);
@@ -942,6 +943,7 @@ export function EditorCanvas({
   ) => void;
   onContextMenu?: (menu: EditorContextMenuState) => void;
 }) {
+  const t = useT();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const konvaStageRef = useRef<Konva.Stage>(null);
@@ -1923,7 +1925,7 @@ export function EditorCanvas({
                   e.stopPropagation();
                   setGuides((prev) => prev.filter((g) => g.id !== guide.id));
                 }}
-                title="Seret untuk pindah · Klik ganda untuk hapus"
+                title={t("editor.canvas.guideTitle")}
               >
                 <span className="user-guide-line" />
                 <span className="user-guide-badge">
@@ -1939,7 +1941,7 @@ export function EditorCanvas({
         <div className="canvas-drop-overlay">
           <div className="canvas-drop-card">
             <Upload size={28} />
-            <strong>Lepas gambar atau stiker ke kanvas</strong>
+            <strong>{t("editor.canvas.dropImage")}</strong>
           </div>
         </div>
       )}
@@ -1949,30 +1951,30 @@ export function EditorCanvas({
           type="button"
           className={`ed-btn ${showSamplePhotos ? "ed-btn-primary" : "ed-btn-ghost"}`}
           onClick={() => setShowSamplePhotos((v) => !v)}
-          title="Pratinjau contoh foto di dalam slot"
+          title={t("editor.canvas.previewTitle")}
         >
           {showSamplePhotos ? <Eye size={14} /> : <EyeOff size={14} />}
-          <span>Preview</span>
+          <span>{t("editor.canvas.preview")}</span>
         </button>
 
         <button
           type="button"
           className={`ed-btn ${snapEnabled ? "ed-btn-primary" : "ed-btn-ghost"}`}
           onClick={() => setSnapEnabled((v) => !v)}
-          title="Smart snap guides (tahan Alt untuk nonaktifkan sementara)"
+          title={t("editor.canvas.snapTitle")}
         >
           <Magnet size={14} />
-          <span>Snap</span>
+          <span>{t("editor.canvas.snap")}</span>
         </button>
 
         <button
           type="button"
           className={`ed-btn ${showRulers ? "ed-btn-primary" : "ed-btn-ghost"}`}
           onClick={() => setShowRulers((v) => !v)}
-          title="Tampilkan penggaris"
+          title={t("editor.canvas.rulersTitle")}
         >
           <Ruler size={14} />
-          <span>Rulers</span>
+          <span>{t("editor.canvas.rulers")}</span>
         </button>
 
         {guides.length > 0 && (
@@ -1980,16 +1982,16 @@ export function EditorCanvas({
             type="button"
             className="ed-btn ed-btn-ghost"
             onClick={() => setGuides([])}
-            title="Hapus semua guide"
+            title={t("editor.canvas.clearGuides")}
           >
             <X size={14} />
-            <span>Guides ({guides.length})</span>
+            <span>{t("editor.canvas.guides", { count: guides.length })}</span>
           </button>
         )}
 
         {template.frameImage && (
-          <label className="opacity-slider-control" title="Opasitas Frame">
-            <span>Frame</span>
+          <label className="opacity-slider-control" title={t("editor.canvas.frameOpacity")}>
+            <span>{t("editor.canvas.frame")}</span>
             <input
               type="range"
               min="0.15"
@@ -2006,7 +2008,7 @@ export function EditorCanvas({
         <button
           type="button"
           className="ed-btn ed-btn-icon"
-          title="Zoom Out"
+          title={t("editor.canvas.zoomOut")}
           onClick={() => setZoom(clamp(zoom / 1.15, 0.18, 2.25))}
         >
           -
@@ -2014,23 +2016,23 @@ export function EditorCanvas({
         <button
           type="button"
           className="ed-btn ed-btn-ghost"
-          title="Sesuaikan Layar"
+          title={t("editor.canvas.fitTitle")}
           onClick={() => fitStage()}
         >
-          Fit
+          {t("editor.canvas.fit")}
         </button>
         <button
           type="button"
           className="ed-btn ed-btn-ghost"
-          title="100%"
+          title={t("editor.canvas.hundredPercent")}
           onClick={() => setZoom(1)}
         >
-          100%
+          {t("editor.canvas.hundredPercent")}
         </button>
         <button
           type="button"
           className="ed-btn ed-btn-icon"
-          title="Zoom In"
+          title={t("editor.canvas.zoomIn")}
           onClick={() => setZoom(clamp(zoom * 1.15, 0.18, 2.25))}
         >
           +

@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
+import { useT } from "@/components/i18n-provider";
 import { Trash2, UserPlus, Users } from "lucide-react";
 
 export interface TeamMemberItem {
@@ -27,6 +28,7 @@ export function TeamManager({
   currentUserId: string;
   currentRole: TenantRole;
 }) {
+  const t = useT();
   const [members, setMembers] = useState<TeamMemberItem[]>(initialMembers);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<TenantRole>("admin");
@@ -49,16 +51,19 @@ export function TeamManager({
         error?: string;
       };
       if (!res.ok || !json.member) {
-        throw new Error(json.error || "Gagal menambahkan anggota tim");
+        throw new Error(json.error || t("team.addFailed"));
       }
       setMembers((prev) => [...prev, json.member!]);
       setEmail("");
       setRole("admin");
-      const okMsg = `${json.member.email} berhasil ditambahkan sebagai ${json.member.role}.`;
+      const okMsg = t("team.addSuccess", {
+        email: json.member.email,
+        role: json.member.role,
+      });
       showToast(okMsg, "success");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal menambahkan anggota tim";
+        err instanceof Error ? err.message : t("team.addFailed");
       showToast(msg, "error");
     } finally {
       setBusy(false);
@@ -73,14 +78,14 @@ export function TeamManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(json.error || "Gagal menghapus anggota");
+        throw new Error(json.error || t("team.removeFailed"));
       }
       setMembers((prev) => prev.filter((m) => m.userId !== member.userId));
-      const okMsg = `${member.email} dihapus dari tenant.`;
+      const okMsg = t("team.removeSuccess", { email: member.email });
       showToast(okMsg, "success");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal menghapus anggota";
+        err instanceof Error ? err.message : t("team.removeFailed");
       showToast(msg, "error");
     } finally {
       setRemovingId(null);
@@ -89,12 +94,8 @@ export function TeamManager({
 
   return (
     <HigSettingsSection
-      title="Tim & Akses Tenant"
-      footer={
-        isOwner
-          ? "Owner dapat mengundang admin baru atau menghapus akses anggota."
-          : "Hanya owner yang dapat mengubah daftar anggota tim."
-      }
+      title={t("team.title")}
+      footer={isOwner ? t("team.ownerFooter") : t("team.adminFooter")}
     >
       {members.map((member) => (
         <HigSettingsRow
@@ -105,13 +106,15 @@ export function TeamManager({
               <span className="truncate">{member.email}</span>
               {member.userId === currentUserId && (
                 <span className="text-[11px] font-semibold text-primary">
-                  (Anda)
+                  {t("team.you")}
                 </span>
               )}
             </span>
           }
           description={
-            <span className="capitalize">Role: {member.role}</span>
+            <span className="capitalize">
+              {t("team.role", { role: member.role })}
+            </span>
           }
         >
           {isOwner && member.userId !== currentUserId && (
@@ -123,7 +126,7 @@ export function TeamManager({
               onClick={() => handleRemove(member)}
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Hapus
+              {t("team.remove")}
             </Button>
           )}
         </HigSettingsRow>
@@ -138,23 +141,23 @@ export function TeamManager({
             <Input
               type="email"
               required
-              placeholder="staff@studio.com"
+              placeholder={t("team.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="flex-1"
             />
             <select
-              aria-label="Role anggota baru"
+              aria-label={t("team.roleAria")}
               value={role}
               onChange={(e) => setRole(e.target.value as TenantRole)}
               className="h-10 rounded-[8px] border border-input bg-background px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="admin">Admin</option>
-              <option value="owner">Owner</option>
+              <option value="admin">{t("team.admin")}</option>
+              <option value="owner">{t("team.owner")}</option>
             </select>
             <Button type="submit" disabled={busy} className="shrink-0">
               <UserPlus className="h-4 w-4" />
-              {busy ? "Mengundang..." : "Tambah Anggota"}
+              {busy ? t("team.inviting") : t("team.addMember")}
             </Button>
           </form>
         </HigSettingsRow>

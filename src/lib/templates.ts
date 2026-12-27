@@ -9,6 +9,7 @@ import type {
 export interface CanvasPreset {
   id: string;
   name: string;
+  nameKey: string;
   width: number;
   height: number;
   mmWidth: number;
@@ -16,10 +17,16 @@ export interface CanvasPreset {
   dpi: number;
 }
 
+export type TemplateTranslate = (
+  key: string,
+  vars?: Record<string, string | number>
+) => string;
+
 export const CANVAS_PRESETS: CanvasPreset[] = [
   {
     id: "strip-51x152",
     name: "Photo Strip 51 x 152 mm",
+    nameKey: "editor.presets.strip-51x152",
     width: 602,
     height: 1795,
     mmWidth: 51,
@@ -29,6 +36,7 @@ export const CANVAS_PRESETS: CanvasPreset[] = [
   {
     id: "strip-2x6",
     name: "Photo Strip 2 x 6 in",
+    nameKey: "editor.presets.strip-2x6",
     width: 600,
     height: 1800,
     mmWidth: 50.8,
@@ -38,6 +46,7 @@ export const CANVAS_PRESETS: CanvasPreset[] = [
   {
     id: "print-4x6-portrait",
     name: "Print 4 x 6 in Portrait",
+    nameKey: "editor.presets.print-4x6-portrait",
     width: 1200,
     height: 1800,
     mmWidth: 101.6,
@@ -47,6 +56,7 @@ export const CANVAS_PRESETS: CanvasPreset[] = [
   {
     id: "print-4x6-landscape",
     name: "Print 6 x 4 in Landscape",
+    nameKey: "editor.presets.print-4x6-landscape",
     width: 1800,
     height: 1200,
     mmWidth: 152.4,
@@ -56,6 +66,7 @@ export const CANVAS_PRESETS: CanvasPreset[] = [
   {
     id: "square-4x4",
     name: "Square 4 x 4 in",
+    nameKey: "editor.presets.square-4x4",
     width: 1200,
     height: 1200,
     mmWidth: 101.6,
@@ -126,13 +137,32 @@ export function isValidUuid(id: unknown): id is string {
   return typeof id === "string" && UUID_REGEX.test(id.trim());
 }
 
+function validationMessage(
+  t: TemplateTranslate | undefined,
+  key: string,
+  fallback: string,
+  vars?: Record<string, string | number>
+): string {
+  if (t) return t(key, vars);
+  if (!vars) return fallback;
+  return fallback.replaceAll("{{n}}", String(vars.n ?? ""));
+}
+
 export function validateTemplatePayload(
-  raw: unknown
+  raw: unknown,
+  t?: TemplateTranslate
 ):
   | { ok: true; data: ValidatedTemplateInput }
   | { ok: false; error: string } {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { ok: false, error: "Payload template harus berupa objek JSON." };
+    return {
+      ok: false,
+      error: validationMessage(
+        t,
+        "editor.validation.payloadObject",
+        "Payload template harus berupa objek JSON."
+      ),
+    };
   }
 
   const body = raw as Record<string, unknown>;
@@ -190,17 +220,39 @@ export function validateTemplatePayload(
     : "#ffffff";
 
   if (!Array.isArray(body.slots) || body.slots.length === 0) {
-    return { ok: false, error: "Template harus memiliki minimal 1 slot foto." };
+    return {
+      ok: false,
+      error: validationMessage(
+        t,
+        "editor.validation.minSlots",
+        "Template harus memiliki minimal 1 slot foto."
+      ),
+    };
   }
   if (body.slots.length > 24) {
-    return { ok: false, error: "Maksimal 24 slot foto per template." };
+    return {
+      ok: false,
+      error: validationMessage(
+        t,
+        "editor.validation.maxSlots",
+        "Maksimal 24 slot foto per template."
+      ),
+    };
   }
 
   const slots: TemplateSlot[] = [];
   for (let i = 0; i < body.slots.length; i++) {
     const s = body.slots[i];
     if (!s || typeof s !== "object" || Array.isArray(s)) {
-      return { ok: false, error: `Slot #${i + 1} tidak valid.` };
+      return {
+        ok: false,
+        error: validationMessage(
+          t,
+          "editor.validation.invalidSlot",
+          "Slot #{{n}} tidak valid.",
+          { n: i + 1 }
+        ),
+      };
     }
     const obj = s as Record<string, unknown>;
     const sx = Number(obj.x);
@@ -215,7 +267,15 @@ export function validateTemplatePayload(
       sw < 20 ||
       sh < 20
     ) {
-      return { ok: false, error: `Dimensi slot #${i + 1} tidak valid.` };
+      return {
+        ok: false,
+        error: validationMessage(
+          t,
+          "editor.validation.invalidSlotDimensions",
+          "Dimensi slot #{{n}} tidak valid.",
+          { n: i + 1 }
+        ),
+      };
     }
     slots.push({
       ...obj,
@@ -241,7 +301,14 @@ export function validateTemplatePayload(
   let layers: Record<string, unknown>[] = [];
   if (Array.isArray(body.layers)) {
     if (body.layers.length > 120) {
-      return { ok: false, error: "Maksimal 120 layer per template." };
+      return {
+        ok: false,
+        error: validationMessage(
+          t,
+          "editor.validation.maxLayers",
+          "Maksimal 120 layer per template."
+        ),
+      };
     }
     const cleaned = body.layers.filter(
       (l): l is Record<string, unknown> =>
@@ -250,7 +317,11 @@ export function validateTemplatePayload(
     if (JSON.stringify(cleaned).length > 1_500_000) {
       return {
         ok: false,
-        error: "Ukuran data layer melebihi batas 1.5 MB.",
+        error: validationMessage(
+          t,
+          "editor.validation.layersTooLarge",
+          "Ukuran data layer melebihi batas 1.5 MB."
+        ),
       };
     }
     layers = cleaned;
@@ -271,7 +342,14 @@ export function validateTemplatePayload(
     ) {
       frameImageUrl = rawFrame;
     } else {
-      return { ok: false, error: "URL atau data frameImage tidak valid." };
+      return {
+        ok: false,
+        error: validationMessage(
+          t,
+          "editor.validation.invalidFrame",
+          "URL atau data frameImage tidak valid."
+        ),
+      };
     }
   }
 
@@ -307,7 +385,14 @@ export function validateTemplatePayload(
   const rawSyncMode =
     typeof body.sync_mode === "string" ? body.sync_mode.trim() : "all";
   if (!["all", "selected", "none"].includes(rawSyncMode)) {
-    return { ok: false, error: "sync_mode harus bernilai all, selected, atau none." };
+    return {
+      ok: false,
+      error: validationMessage(
+        t,
+        "editor.validation.invalidSyncMode",
+        "sync_mode harus bernilai all, selected, atau none."
+      ),
+    };
   }
   const syncMode = rawSyncMode as TemplateSyncMode;
 

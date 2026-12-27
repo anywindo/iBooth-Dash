@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { FileText } from "lucide-react";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { KioskDevice } from "@/types/database";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function KioskTermsPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
   const { data: devices } = await admin
@@ -27,8 +29,8 @@ export default async function KioskTermsPage() {
     <HigSettingsPane>
       <HigSettingsHeader
         icon={<FileText className="h-5 w-5" />}
-        title="Syarat Kiosk"
-        subtitle="Atur persetujuan Syarat & Privasi yang tampil di awal sesi kiosk."
+        title={t("pages.termsTitle")}
+        subtitle={t("pages.termsSubtitle")}
       />
 
       <KioskTermsManager

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { localeToBcp47, type Locale } from "@/lib/i18n/config";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatIdr, isDeviceOnline } from "@/lib/utils";
@@ -53,9 +55,9 @@ function getJakartaStartOf30DaysAgoIso(): string {
   return new Date(todayStartMs - 29 * 86_400_000).toISOString();
 }
 
-function formatWibShort(iso: string | null): string {
+function formatWibShort(iso: string | null, locale: Locale): string {
   if (!iso) return "-";
-  return new Date(iso).toLocaleString("id-ID", {
+  return new Date(iso).toLocaleString(localeToBcp47(locale), {
     timeZone: "Asia/Jakarta",
     day: "2-digit",
     month: "short",
@@ -78,47 +80,44 @@ function txStatusTextClass(status: TransactionStatus): string {
   }
 }
 
-function formatCommandType(type: CommandType): string {
-  switch (type) {
-    case "grant_free_session":
-      return "Sesi Gratis";
-    case "test_print":
-      return "Test Print";
-    case "test_camera":
-      return "Tes Kamera";
-    case "reset_to_idle":
-      return "Reset Layar";
-    case "unlock_settings":
-      return "Buka Setelan";
-    case "reload_ui":
-      return "Reload UI";
-    case "restart_app":
-      return "Restart Aplikasi";
-    case "force_logout":
-      return "Force Logout";
-    case "update_hardware_settings":
-      return "Update Hardware";
-    case "sync_local_templates":
-      return "Sinkronkan Template";
-  }
+function formatCommandType(
+  type: CommandType,
+  t: (key: string) => string
+): string {
+  return t(`overview.cmd.${type}`);
 }
 
-function formatCommandStatus(status: CommandStatus): {
+function formatCommandStatus(
+  status: CommandStatus,
+  t: (key: string) => string
+): {
   label: string;
   className: string;
 } {
   switch (status) {
     case "acknowledged":
-      return { label: "Diterima", className: "text-[hsl(var(--ok-fg))]" };
+      return {
+        label: t("overview.cmdStatus.acknowledged"),
+        className: "text-[hsl(var(--ok-fg))]",
+      };
     case "pending":
-      return { label: "Menunggu", className: "text-[hsl(var(--warn-fg))]" };
+      return {
+        label: t("overview.cmdStatus.pending"),
+        className: "text-[hsl(var(--warn-fg))]",
+      };
     case "expired":
-      return { label: "Kedaluwarsa", className: "text-muted-foreground" };
+      return {
+        label: t("overview.cmdStatus.expired"),
+        className: "text-muted-foreground",
+      };
   }
 }
 
-function formatVoucherDiscount(v: Pick<Voucher, "discount_type" | "discount_value">): string {
-  if (v.discount_type === "free") return "Gratis";
+function formatVoucherDiscount(
+  v: Pick<Voucher, "discount_type" | "discount_value">,
+  t: (key: string) => string
+): string {
+  if (v.discount_type === "free") return t("overview.free");
   if (v.discount_type === "percent") return `${v.discount_value}%`;
   return formatIdr(v.discount_value);
 }
@@ -132,6 +131,7 @@ function isHardwareIssue(status: string | null | undefined): boolean {
 export default async function DashboardOverviewPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t, locale } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
   const startOfTodayIso = getJakartaStartOfTodayIso();
@@ -234,7 +234,7 @@ export default async function DashboardOverviewPage() {
   for (let i = 29; i >= 0; i -= 1) {
     const dayDate = new Date(todayStartMs - i * 86_400_000);
     const dateKey = getWibDateStr(dayDate);
-    const label = dayDate.toLocaleDateString("id-ID", {
+    const label = dayDate.toLocaleDateString(localeToBcp47(locale), {
       timeZone: "Asia/Jakarta",
       day: "2-digit",
       month: "short",
@@ -271,8 +271,8 @@ export default async function DashboardOverviewPage() {
     const devEntry = deviceRevMap.get(devKey) ?? {
       deviceId: devKey,
       deviceName: tx.device_id
-        ? deviceNameById.get(tx.device_id) ?? "Kiosk"
-        : "Perangkat dilepas",
+        ? deviceNameById.get(tx.device_id) ?? t("overview.kioskFallback")
+        : t("overview.unboundDevice"),
       totalIdr: 0,
       count: 0,
     };
@@ -301,14 +301,16 @@ export default async function DashboardOverviewPage() {
   const avgTicket =
     paidToday.length > 0 ? Math.round(revenueToday / paidToday.length) : 0;
 
-  let revenueSubtitle = "Status pembayaran paid";
+  let revenueSubtitle = t("overview.paidStatus");
   if (yesterdayRevenue > 0) {
     const pct = Math.round(
       ((revenueToday - yesterdayRevenue) / yesterdayRevenue) * 100
     );
-    revenueSubtitle = `${pct >= 0 ? `+${pct}` : pct}% vs kemarin`;
+    revenueSubtitle = t("overview.vsYesterday", {
+      pct: pct >= 0 ? `+${pct}` : pct,
+    });
   } else if (paidToday.length > 0) {
-    revenueSubtitle = `Rata-rata ${formatIdr(avgTicket)} / transaksi`;
+    revenueSubtitle = t("overview.avgTicket", { amount: formatIdr(avgTicket) });
   }
 
   const totalPaperCapacity = devices.reduce(
@@ -369,14 +371,14 @@ export default async function DashboardOverviewPage() {
 
   return (
     <HigSettingsPane>
-      <HigSettingsHeader title="Ringkasan Operasional" />
+      <HigSettingsHeader title={t("overview.title")} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="flex flex-col gap-2 p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                Perangkat Online
+                {t("overview.devicesOnline")}
               </span>
               <MonitorSmartphone className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -385,10 +387,10 @@ export default async function DashboardOverviewPage() {
             </div>
             <p className="text-xs text-muted-foreground">
               {devices.length === 0
-                ? "Belum ada mesin terdaftar"
+                ? t("overview.noDevices")
                 : offlineDevices.length === 0
-                  ? "Semua mesin online"
-                  : `${offlineDevices.length} perangkat offline`}
+                  ? t("overview.allOnline")
+                  : t("overview.offlineCount", { count: offlineDevices.length })}
             </p>
           </CardContent>
         </Card>
@@ -397,7 +399,7 @@ export default async function DashboardOverviewPage() {
           <CardContent className="flex flex-col gap-2 p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                Transaksi Hari Ini
+                {t("overview.txToday")}
               </span>
               <ReceiptText className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -405,7 +407,10 @@ export default async function DashboardOverviewPage() {
               {paidToday.length}
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {sessionTodayCount} sesi · {reprintTodayCount} cetak ulang
+              {t("overview.sessionReprint", {
+                sessions: sessionTodayCount,
+                reprints: reprintTodayCount,
+              })}
             </p>
           </CardContent>
         </Card>
@@ -414,7 +419,7 @@ export default async function DashboardOverviewPage() {
           <CardContent className="flex flex-col gap-2 p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                Omzet Hari Ini
+                {t("overview.revenueToday")}
               </span>
               <Wallet className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -431,23 +436,27 @@ export default async function DashboardOverviewPage() {
           <CardContent className="flex flex-col gap-2 p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
-                Sisa Kertas &amp; Cetak
+                {t("overview.paperPrints")}
               </span>
               <Printer className="h-4 w-4 text-muted-foreground" />
             </div>
             <div className="text-3xl font-extrabold tracking-[-0.03em] text-foreground tabular-nums">
               {totalPaperCapacity > 0
-                ? `~${totalRemainingPaper} lbr`
+                ? t("overview.sheetsApprox", { count: totalRemainingPaper })
                 : totalPrints}
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">
               {totalPaperCapacity > 0
-                ? `${totalPrints} total cetak · ${
-                    lowPaperDevices.length > 0
-                      ? `${lowPaperDevices.length} perlu isi ulang`
-                      : "Stok kertas aman"
-                  }`
-                : "Total foto tercetak"}
+                ? t("overview.printSummary", {
+                    prints: totalPrints,
+                    rest:
+                      lowPaperDevices.length > 0
+                        ? t("overview.needsRefill", {
+                            count: lowPaperDevices.length,
+                          })
+                        : t("overview.paperSafe"),
+                  })
+                : t("overview.totalPrinted")}
             </p>
           </CardContent>
         </Card>
@@ -459,15 +468,17 @@ export default async function DashboardOverviewPage() {
         deviceRevenue30d={deviceRevenue30d}
       />
 
-      <HigSettingsSection title="Peringatan & Status Cepat">
+      <HigSettingsSection title={t("overview.alertsTitle")}>
         {!payCfg?.is_enabled && (
           <HigSettingsRow
             icon={<AlertTriangle className="h-4 w-4 text-[hsl(var(--warn-fg))]" />}
-            label="Pembayaran Midtrans belum aktif"
-            description="Pembayaran Midtrans belum diaktifkan atau Server Key belum diisi."
+            label={t("overview.midtransOff")}
+            description={t("overview.midtransOffDesc")}
           >
             <Button asChild size="sm" variant="outline">
-              <Link href="/dashboard/settings/payment">Atur Midtrans</Link>
+              <Link href="/dashboard/settings/payment">
+                {t("overview.setupMidtrans")}
+              </Link>
             </Button>
           </HigSettingsRow>
         )}
@@ -475,11 +486,11 @@ export default async function DashboardOverviewPage() {
         {offlineDevices.length > 0 && (
           <HigSettingsRow
             icon={<AlertTriangle className="h-4 w-4 text-[hsl(var(--warn-fg))]" />}
-            label={`${offlineDevices.length} perangkat offline`}
+            label={t("overview.offlineCount", { count: offlineDevices.length })}
             description={offlineDevices.map((d) => d.device_name).join(", ")}
           >
             <Button asChild size="sm" variant="outline">
-              <Link href="/dashboard/devices">Cek Perangkat</Link>
+              <Link href="/dashboard/devices">{t("overview.checkDevices")}</Link>
             </Button>
           </HigSettingsRow>
         )}
@@ -487,16 +498,19 @@ export default async function DashboardOverviewPage() {
         {hardwareIssueDevices.length > 0 && (
           <HigSettingsRow
             icon={<AlertTriangle className="h-4 w-4 text-destructive" />}
-            label="Masalah kamera atau printer terdeteksi"
+            label={t("overview.hardwareIssue")}
             description={hardwareIssueDevices
-              .map(
-                (d) =>
-                  `${d.device_name} (Kamera: ${d.camera_status}, Printer: ${d.printer_status})`
+              .map((d) =>
+                t("overview.hardwareDetail", {
+                  name: d.device_name,
+                  camera: d.camera_status,
+                  printer: d.printer_status,
+                })
               )
               .join(", ")}
           >
             <Button asChild size="sm" variant="outline">
-              <Link href="/dashboard/devices">Cek Hardware</Link>
+              <Link href="/dashboard/devices">{t("overview.checkHardware")}</Link>
             </Button>
           </HigSettingsRow>
         )}
@@ -504,11 +518,13 @@ export default async function DashboardOverviewPage() {
         {maintenanceDevices.length > 0 && (
           <HigSettingsRow
             icon={<AlertTriangle className="h-4 w-4 text-[hsl(var(--warn-fg))]" />}
-            label={`${maintenanceDevices.length} perangkat dalam Mode Maintenance`}
+            label={t("overview.maintenanceCount", {
+              count: maintenanceDevices.length,
+            })}
             description={maintenanceDevices.map((d) => d.device_name).join(", ")}
           >
             <Button asChild size="sm" variant="outline">
-              <Link href="/dashboard/devices">Cek Perangkat</Link>
+              <Link href="/dashboard/devices">{t("overview.checkDevices")}</Link>
             </Button>
           </HigSettingsRow>
         )}
@@ -516,11 +532,13 @@ export default async function DashboardOverviewPage() {
         {inactiveLicenseDevices.length > 0 && (
           <HigSettingsRow
             icon={<AlertTriangle className="h-4 w-4 text-destructive" />}
-            label={`${inactiveLicenseDevices.length} perangkat lisensi tidak aktif`}
+            label={t("overview.inactiveLicense", {
+              count: inactiveLicenseDevices.length,
+            })}
             description={inactiveLicenseDevices.map((d) => d.device_name).join(", ")}
           >
             <Button asChild size="sm" variant="outline">
-              <Link href="/dashboard/devices">Cek Perangkat</Link>
+              <Link href="/dashboard/devices">{t("overview.checkDevices")}</Link>
             </Button>
           </HigSettingsRow>
         )}
@@ -528,16 +546,18 @@ export default async function DashboardOverviewPage() {
         {lowPaperDevices.length > 0 && (
           <HigSettingsRow
             icon={<AlertTriangle className="h-4 w-4 text-[hsl(var(--warn-fg))]" />}
-            label="Kertas cetak hampir habis"
+            label={t("overview.lowPaper")}
             description={lowPaperDevices
-              .map(
-                (d) =>
-                  `${d.device_name} (~${Math.max(0, d.paper_capacity - d.print_count)} lbr)`
+              .map((d) =>
+                t("overview.lowPaperDetail", {
+                  name: d.device_name,
+                  count: Math.max(0, d.paper_capacity - d.print_count),
+                })
               )
               .join(", ")}
           >
             <Button asChild size="sm" variant="outline">
-              <Link href="/dashboard/devices">Kelola Kertas</Link>
+              <Link href="/dashboard/devices">{t("overview.managePaper")}</Link>
             </Button>
           </HigSettingsRow>
         )}
@@ -545,13 +565,18 @@ export default async function DashboardOverviewPage() {
         {lowDiskDevices.length > 0 && (
           <HigSettingsRow
             icon={<AlertTriangle className="h-4 w-4 text-destructive" />}
-            label="Penyimpanan perangkat hampir penuh"
+            label={t("overview.lowDisk")}
             description={lowDiskDevices
-              .map((d) => `${d.device_name} (${d.disk_free_mb} MB tersisa)`)
+              .map((d) =>
+                t("overview.diskLeft", {
+                  name: d.device_name,
+                  mb: d.disk_free_mb ?? 0,
+                })
+              )
               .join(", ")}
           >
             <Button asChild size="sm" variant="outline">
-              <Link href="/dashboard/devices">Cek Perangkat</Link>
+              <Link href="/dashboard/devices">{t("overview.checkDevices")}</Link>
             </Button>
           </HigSettingsRow>
         )}
@@ -559,35 +584,37 @@ export default async function DashboardOverviewPage() {
         {allClear && (
           <HigSettingsRow
             icon={<CheckCircle2 className="h-4 w-4 text-[hsl(var(--ok-fg))]" />}
-            label="Semua sistem operasional normal"
-            description="Perangkat dan pembayaran Midtrans siap menerima transaksi."
+            label={t("overview.allClear")}
+            description={t("overview.allClearDesc")}
           />
         )}
       </HigSettingsSection>
 
       <HigSettingsSection
-        title="Transaksi Terbaru"
+        title={t("overview.recentTx")}
         action={
           <Link
             href="/dashboard/transactions"
             className="text-xs font-semibold text-primary hover:underline"
           >
-            Lihat semua
+            {t("overview.viewAll")}
           </Link>
         }
       >
         {recentTx.length === 0 ? (
           <HigSettingsRow
-            label="Belum ada transaksi tercatat"
-            description="Transaksi QRIS dari mesin kiosk akan muncul secara otomatis di sini."
+            label={t("overview.noTx")}
+            description={t("overview.noTxDesc")}
           />
         ) : (
           recentTx.map((tx) => {
             const devName = tx.device_id
-              ? deviceNameById.get(tx.device_id) ?? "Kiosk"
-              : "Perangkat dilepas";
+              ? deviceNameById.get(tx.device_id) ?? t("overview.kioskFallback")
+              : t("overview.unboundDevice");
             const typeLabel =
-              tx.transaction_type === "reprint" ? "Cetak Ulang" : "Sesi";
+              tx.transaction_type === "reprint"
+                ? t("overview.reprint")
+                : t("overview.session");
             return (
               <HigSettingsRow
                 key={tx.id}
@@ -597,7 +624,8 @@ export default async function DashboardOverviewPage() {
                   </span>
                 }
                 description={`${devName} · ${typeLabel} · ${formatWibShort(
-                  tx.paid_at ?? tx.created_at
+                  tx.paid_at ?? tx.created_at,
+                  locale
                 )}`}
               >
                 <div className="flex items-center gap-3">
@@ -619,22 +647,22 @@ export default async function DashboardOverviewPage() {
       </HigSettingsSection>
 
       <HigSettingsSection
-        title="Status Perangkat"
+        title={t("overview.deviceStatus")}
         action={
           devices.length > 0 ? (
             <Link
               href="/dashboard/devices"
               className="text-xs font-semibold text-primary hover:underline"
             >
-              Kelola semua
+              {t("overview.manageAll")}
             </Link>
           ) : undefined
         }
       >
         {devices.length === 0 ? (
           <HigSettingsRow
-            label="Belum ada perangkat kiosk terdaftar"
-            description="Login menggunakan akun tenant ini di aplikasi desktop iBooth untuk mendaftarkan mesin."
+            label={t("overview.noKiosk")}
+            description={t("overview.noKioskDesc")}
           />
         ) : (
           devices.slice(0, 5).map((device) => {
@@ -666,17 +694,17 @@ export default async function DashboardOverviewPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   {device.operation_mode === "free_event" && (
                     <span className="text-xs font-semibold text-primary">
-                      Event Gratis
+                      {t("overview.freeEvent")}
                     </span>
                   )}
                   {device.maintenance_mode && (
                     <span className="text-xs font-semibold text-[hsl(var(--warn-fg))]">
-                      Maintenance
+                      {t("overview.maintenance")}
                     </span>
                   )}
                   {remainingPaper !== null && (
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      ~{remainingPaper} lbr
+                      {t("overview.sheetsApprox", { count: remainingPaper })}
                     </span>
                   )}
                   <span
@@ -686,7 +714,7 @@ export default async function DashboardOverviewPage() {
                         : "text-muted-foreground"
                     }`}
                   >
-                    {online ? "Online" : "Offline"}
+                    {online ? t("overview.online") : t("overview.offline")}
                   </span>
                 </div>
               </HigSettingsRow>
@@ -697,25 +725,30 @@ export default async function DashboardOverviewPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <HigSettingsSection
-          title="Promo & Voucher Aktif"
+          title={t("overview.activeVouchers")}
           action={
             <Link
               href="/dashboard/settings/vouchers"
               className="text-xs font-semibold text-primary hover:underline"
             >
-              Kelola
+              {t("overview.manage")}
             </Link>
           }
-          footer={`${activeVouchers.length} voucher aktif · ${totalVoucherUses} total pemakaian`}
+          footer={t("overview.voucherFooter", {
+            active: activeVouchers.length,
+            uses: totalVoucherUses,
+          })}
         >
           {activeVouchers.length === 0 ? (
             <HigSettingsRow
               icon={<TicketPercent className="h-4 w-4 text-muted-foreground" />}
-              label="Tidak ada voucher aktif"
-              description="Buat kode promo untuk diskon atau sesi gratis di kiosk."
+              label={t("overview.noVoucher")}
+              description={t("overview.noVoucherDesc")}
             >
               <Button asChild size="sm" variant="outline">
-                <Link href="/dashboard/settings/vouchers">Buat Voucher</Link>
+                <Link href="/dashboard/settings/vouchers">
+                  {t("overview.createVoucher")}
+                </Link>
               </Button>
             </HigSettingsRow>
           ) : (
@@ -728,10 +761,19 @@ export default async function DashboardOverviewPage() {
                     {voucher.code}
                   </span>
                 }
-                description={`Diskon ${formatVoucherDiscount(voucher)}`}
+                description={
+                  voucher.discount_type === "free"
+                    ? t("overview.free")
+                    : t("overview.discount", {
+                        value: formatVoucherDiscount(voucher, t),
+                      })
+                }
               >
                 <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                  {voucher.used_count} / {voucher.max_uses} dipakai
+                  {t("overview.used", {
+                    used: voucher.used_count,
+                    max: voucher.max_uses,
+                  })}
                 </span>
               </HigSettingsRow>
             ))
@@ -739,32 +781,32 @@ export default async function DashboardOverviewPage() {
         </HigSettingsSection>
 
         <HigSettingsSection
-          title="Perintah Jarak Jauh Terbaru"
+          title={t("overview.recentCommands")}
           action={
             <Link
               href="/dashboard/logs"
               className="text-xs font-semibold text-primary hover:underline"
             >
-              Buka log
+              {t("overview.openLogs")}
             </Link>
           }
         >
           {recentCmds.length === 0 ? (
             <HigSettingsRow
               icon={<Terminal className="h-4 w-4 text-muted-foreground" />}
-              label="Belum ada perintah jarak jauh"
-              description="Perintah seperti sesi gratis, test print, atau reset layar akan tercatat di sini."
+              label={t("overview.noCommands")}
+              description={t("overview.noCommandsDesc")}
             />
           ) : (
             recentCmds.map((cmd) => {
-              const statusInfo = formatCommandStatus(cmd.status);
-              const devName = deviceNameById.get(cmd.device_id) ?? "Kiosk";
+              const statusInfo = formatCommandStatus(cmd.status, t);
+              const devName = deviceNameById.get(cmd.device_id) ?? t("overview.kioskFallback");
               return (
                 <HigSettingsRow
                   key={cmd.id}
                   icon={<Terminal className="h-4 w-4 text-muted-foreground" />}
-                  label={formatCommandType(cmd.command_type)}
-                  description={`${devName} · ${formatWibShort(cmd.created_at)}`}
+                  label={formatCommandType(cmd.command_type, t)}
+                  description={`${devName} · ${formatWibShort(cmd.created_at, locale)}`}
                 >
                   <span
                     className={`text-xs font-semibold ${statusInfo.className}`}

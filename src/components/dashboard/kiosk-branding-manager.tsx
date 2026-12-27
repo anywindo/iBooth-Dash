@@ -16,6 +16,7 @@ import {
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
 import type { DeviceBrandingOptions, KioskDevice } from "@/types/database";
+import { useT } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -120,19 +121,20 @@ async function compressImageFile(
     maxDim,
     mimeType,
     quality,
-  }: { maxDim: number; mimeType: string; quality: number }
+  }: { maxDim: number; mimeType: string; quality: number },
+  t: (key: string, vars?: Record<string, string | number>) => string
 ): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("Gagal membaca file gambar"));
+    reader.onerror = () => reject(new Error(t("kioskBranding.readImageFailed")));
     reader.readAsDataURL(file);
   });
 
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
     el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error("Format gambar tidak didukung"));
+    el.onerror = () => reject(new Error(t("kioskBranding.unsupportedImage")));
     el.src = dataUrl;
   });
 
@@ -159,6 +161,7 @@ export function KioskBrandingManager({
   tenantId: string;
   initialDevices: KioskDevice[];
 }) {
+  const t = useT();
   const [devices, setDevices] = useState<KioskDevice[]>(initialDevices);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(() => {
     const firstOnline = initialDevices.find((d) =>
@@ -263,22 +266,23 @@ export function KioskBrandingManager({
     if (!file) return;
     try {
       const isBg = field === "welcomeBackgroundImage";
-      const compressed = await compressImageFile(file, {
-        maxDim: isBg ? 1280 : 400,
-        mimeType: isBg ? "image/jpeg" : "image/png",
-        quality: isBg ? 0.78 : 0.9,
-      });
+      const compressed = await compressImageFile(
+        file,
+        {
+          maxDim: isBg ? 1280 : 400,
+          mimeType: isBg ? "image/jpeg" : "image/png",
+          quality: isBg ? 0.78 : 0.9,
+        },
+        t
+      );
       if (compressed.length > 340_000) {
-        showToast(
-          "Ukuran gambar terlalu besar setelah kompresi. Gunakan gambar lebih kecil.",
-          "error"
-        );
+        showToast(t("kioskBranding.imageTooLarge"), "error");
         return;
       }
       updateField(field, compressed);
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal memproses gambar",
+        err instanceof Error ? err.message : t("kioskBranding.processImageFailed"),
         "error"
       );
     }
@@ -302,7 +306,9 @@ export function KioskBrandingManager({
         });
         const json = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) {
-          throw new Error(json.error || `Gagal mengirim ke ${dev.device_name}`);
+          throw new Error(
+            json.error || t("kioskShared.sendFailedTo", { device: dev.device_name })
+          );
         }
       })
     );
@@ -313,7 +319,7 @@ export function KioskBrandingManager({
       showToast(
         firstErr.reason instanceof Error
           ? firstErr.reason.message
-          : "Gagal mengirim pengaturan Branding & Sambutan",
+          : t("kioskBranding.sendFailed"),
         "error"
       );
       return false;
@@ -321,7 +327,10 @@ export function KioskBrandingManager({
 
     if (failed.length > 0) {
       showToast(
-        `${targetDevices.length - failed.length} perangkat diperbarui, ${failed.length} gagal.`,
+        t("kioskShared.partialUpdate", {
+          success: targetDevices.length - failed.length,
+          failed: failed.length,
+        }),
         "warning"
       );
       return true;
@@ -339,7 +348,7 @@ export function KioskBrandingManager({
       const ok = await pushBranding(
         [selectedDevice],
         payload,
-        `Branding & Sambutan dikirim ke ${selectedDevice.device_name}.`
+        t("kioskBranding.sentToDevice", { device: selectedDevice.device_name })
       );
       if (ok) {
         pendingSaveRef.current = payload;
@@ -353,7 +362,7 @@ export function KioskBrandingManager({
   async function handleApplyToAllOnline() {
     const onlineDevices = devices.filter((d) => isDeviceOnline(d.last_seen_at));
     if (onlineDevices.length === 0) {
-      showToast("Tidak ada perangkat kiosk yang sedang online.", "warning");
+      showToast(t("kioskShared.noOnlineDevices"), "warning");
       return;
     }
     setIsSaving(true);
@@ -362,7 +371,7 @@ export function KioskBrandingManager({
       const ok = await pushBranding(
         onlineDevices,
         payload,
-        `Branding & Sambutan dikirim ke ${onlineDevices.length} perangkat online.`
+        t("kioskBranding.sentToOnline", { count: onlineDevices.length })
       );
       if (ok) {
         pendingSaveRef.current = payload;
@@ -378,14 +387,14 @@ export function KioskBrandingManager({
       <div className="rounded-[16px] border border-border bg-card p-8 text-center">
         <MonitorSmartphone className="mx-auto mb-3 h-9 w-9 text-muted-foreground" />
         <p className="text-base font-bold text-foreground">
-          Belum ada perangkat kiosk terdaftar
+          {t("kioskShared.noDevicesTitle")}
         </p>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Daftarkan dan hubungkan aplikasi desktop iBooth terlebih dahulu agar Branding & Sambutan dapat disinkronkan.
+          {t("kioskBranding.emptyDesc")}
         </p>
         <div className="mt-4">
           <Button asChild>
-            <Link href="/dashboard/devices">Buka Halaman Perangkat</Link>
+            <Link href="/dashboard/devices">{t("kioskShared.openDevices")}</Link>
           </Button>
         </div>
       </div>
@@ -415,7 +424,7 @@ export function KioskBrandingManager({
                   : "bg-muted-foreground/40"
               }`}
             />
-            Perangkat Target
+            {t("kioskShared.targetDevice")}
           </div>
           <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
             <select
@@ -427,7 +436,12 @@ export function KioskBrandingManager({
                 const online = isDeviceOnline(d.last_seen_at);
                 return (
                   <option key={d.id} value={d.id}>
-                    {d.device_name} ({online ? "Online" : "Offline"})
+                    {t("kioskShared.deviceOption", {
+                      name: d.device_name,
+                      status: online
+                        ? t("kioskShared.online")
+                        : t("kioskShared.offline"),
+                    })}
                   </option>
                 );
               })}
@@ -439,7 +453,7 @@ export function KioskBrandingManager({
           </div>
           {!hasBrandingSnapshot && (
             <span className="text-xs text-muted-foreground">
-              Menunggu heartbeat branding pertama (menampilkan default)
+              {t("kioskBranding.waitingHeartbeat")}
             </span>
           )}
         </div>
@@ -456,10 +470,10 @@ export function KioskBrandingManager({
               {isSaving ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Mengirim ke kiosk...
+                  {t("kioskShared.sending")}
                 </>
               ) : (
-                "Terapkan ke Semua Online"
+                t("kioskShared.applyAllOnline")
               )}
             </Button>
           )}
@@ -476,14 +490,14 @@ export function KioskBrandingManager({
             ) : (
               <Check className="h-4 w-4" />
             )}
-            {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
+            {isSaving ? t("kioskShared.sending") : t("kioskShared.applyToKiosk")}
           </Button>
         </div>
       </div>
 
       {/* 1. LAYAR SAMBUTAN KIOSK */}
       <HigSettingsSection
-        title="Layar Sambutan Kiosk"
+        title={t("kioskBranding.welcomeTitle")}
         action={
           <div className="flex items-center gap-2">
             <Button
@@ -501,7 +515,7 @@ export function KioskBrandingManager({
               }}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Reset Default
+              {t("kioskShared.resetDefault")}
             </Button>
             <Button
               type="button"
@@ -510,15 +524,15 @@ export function KioskBrandingManager({
               onClick={() => setPreviewOpen(true)}
             >
               <Eye className="h-3.5 w-3.5" />
-              Pratinjau
+              {t("kioskBranding.preview")}
             </Button>
           </div>
         }
-        footer="Sesuaikan layar sambutan yang tampil kepada tamu saat Mode Kiosk aktif."
+        footer={t("kioskBranding.welcomeFooter")}
       >
         <HigSettingsRow
           htmlFor="branding-welcome-enabled"
-          label="Aktifkan Layar Sambutan di Mode Kiosk"
+          label={t("kioskBranding.enableWelcome")}
         >
           <HigSwitch
             id="branding-welcome-enabled"
@@ -527,7 +541,7 @@ export function KioskBrandingManager({
           />
         </HigSettingsRow>
 
-        <HigSettingsRow htmlFor="branding-welcome-title" label="Judul">
+        <HigSettingsRow htmlFor="branding-welcome-title" label={t("kioskBranding.titleLabel")}>
           <div className="w-full sm:w-64">
             <Input
               id="branding-welcome-title"
@@ -539,7 +553,7 @@ export function KioskBrandingManager({
           </div>
         </HigSettingsRow>
 
-        <HigSettingsRow htmlFor="branding-welcome-subtitle" label="Subjudul">
+        <HigSettingsRow htmlFor="branding-welcome-subtitle" label={t("kioskBranding.subtitleLabel")}>
           <div className="w-full sm:w-64">
             <Input
               id="branding-welcome-subtitle"
@@ -551,7 +565,7 @@ export function KioskBrandingManager({
           </div>
         </HigSettingsRow>
 
-        <HigSettingsRow htmlFor="branding-welcome-btn" label="Teks Tombol">
+        <HigSettingsRow htmlFor="branding-welcome-btn" label={t("kioskBranding.buttonTextLabel")}>
           <div className="w-full sm:w-64">
             <Input
               id="branding-welcome-btn"
@@ -565,11 +579,11 @@ export function KioskBrandingManager({
           </div>
         </HigSettingsRow>
 
-        <HigSettingsRow label="Logo Kustom">
+        <HigSettingsRow label={t("kioskBranding.customLogo")}>
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-input bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary">
               <Upload className="h-3.5 w-3.5" />
-              Unggah Logo
+              {t("kioskBranding.uploadLogo")}
               <input
                 type="file"
                 accept="image/*"
@@ -582,7 +596,7 @@ export function KioskBrandingManager({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={draft.welcomeLogoUrl}
-                  alt="Preview logo sambutan"
+                  alt={t("kioskBranding.welcomeLogoAlt")}
                   className="h-9 w-auto max-w-[80px] rounded-[8px] border border-border bg-background object-contain p-0.5"
                 />
                 <Button
@@ -592,7 +606,7 @@ export function KioskBrandingManager({
                   onClick={() => updateField("welcomeLogoUrl", "")}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Remove
+                  {t("kioskShared.remove")}
                 </Button>
               </>
             )}
@@ -601,7 +615,7 @@ export function KioskBrandingManager({
 
         <HigSettingsRow
           htmlFor="branding-welcome-bg-type"
-          label="Tipe Latar Belakang"
+          label={t("kioskBranding.bgType")}
         >
           <div className="relative w-full sm:w-64">
             <select
@@ -615,8 +629,8 @@ export function KioskBrandingManager({
               }
               className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="color">Warna Solid</option>
-              <option value="image">Gambar Kustom</option>
+              <option value="color">{t("kioskBranding.bgSolid")}</option>
+              <option value="image">{t("kioskBranding.bgImage")}</option>
             </select>
             <ChevronDown
               aria-hidden="true"
@@ -625,7 +639,7 @@ export function KioskBrandingManager({
           </div>
         </HigSettingsRow>
 
-        <HigSettingsRow htmlFor="branding-welcome-bg-color" label="Warna Latar">
+        <HigSettingsRow htmlFor="branding-welcome-bg-color" label={t("kioskBranding.bgColor")}>
           <div className="flex w-full items-center gap-2 sm:w-64">
             <input
               id="branding-welcome-bg-color"
@@ -646,7 +660,7 @@ export function KioskBrandingManager({
           </div>
         </HigSettingsRow>
 
-        <HigSettingsRow htmlFor="branding-welcome-accent" label="Warna Aksen">
+        <HigSettingsRow htmlFor="branding-welcome-accent" label={t("kioskBranding.accentColor")}>
           <div className="flex w-full items-center gap-2 sm:w-64">
             <input
               id="branding-welcome-accent"
@@ -667,7 +681,7 @@ export function KioskBrandingManager({
           </div>
         </HigSettingsRow>
 
-        <HigSettingsRow htmlFor="branding-welcome-text" label="Warna Teks">
+        <HigSettingsRow htmlFor="branding-welcome-text" label={t("kioskBranding.textColor")}>
           <div className="flex w-full items-center gap-2 sm:w-64">
             <input
               id="branding-welcome-text"
@@ -686,11 +700,11 @@ export function KioskBrandingManager({
 
         {draft.welcomeBackgroundType === "image" && (
           <>
-            <HigSettingsRow label="Gambar Latar">
+            <HigSettingsRow label={t("kioskBranding.bgImageLabel")}>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-input bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary">
                   <Upload className="h-3.5 w-3.5" />
-                  Unggah Gambar
+                  {t("kioskBranding.uploadImage")}
                   <input
                     type="file"
                     accept="image/*"
@@ -707,7 +721,7 @@ export function KioskBrandingManager({
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
                         src={draft.welcomeBackgroundImage}
-                        alt="Preview gambar latar"
+                        alt={t("kioskBranding.bgImageAlt")}
                         className="h-9 w-14 rounded-[8px] border border-border object-cover"
                       />
                     ) : (
@@ -721,7 +735,7 @@ export function KioskBrandingManager({
                       size="sm"
                       onClick={() => updateField("welcomeBackgroundImage", "")}
                     >
-                      Remove
+                      {t("kioskShared.remove")}
                     </Button>
                   </>
                 )}
@@ -730,7 +744,7 @@ export function KioskBrandingManager({
 
             <HigSettingsRow
               htmlFor="branding-welcome-overlay"
-              label={`Overlay Darkness (${overlayPercent}%)`}
+              label={t("kioskBranding.overlayDarkness", { percent: overlayPercent })}
             >
               <div className="w-full sm:w-64">
                 <input
@@ -755,7 +769,7 @@ export function KioskBrandingManager({
 
       {/* 2. BRANDING UI UTAMA KIOSK */}
       <HigSettingsSection
-        title="Branding UI Utama Kiosk"
+        title={t("kioskBranding.mainUiTitle")}
         action={
           <Button
             type="button"
@@ -772,14 +786,14 @@ export function KioskBrandingManager({
               }}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset Default
+            {t("kioskShared.resetDefault")}
           </Button>
         }
-        footer="Sesuaikan header aplikasi utama. Warna aksen mengikuti Warna Aksen di layar sambutan. Hanya diterapkan saat Mode Kiosk aktif dan otomatis kembali normal saat keluar."
+        footer={t("kioskBranding.mainUiFooter")}
       >
         <HigSettingsRow
           htmlFor="branding-main-name"
-          label="Ganti Nama Brand"
+          label={t("kioskBranding.brandName")}
         >
           <div className="w-full sm:w-64">
             <Input
@@ -787,12 +801,12 @@ export function KioskBrandingManager({
               type="text"
               value={draft.mainUiBrandName}
               onChange={(e) => updateField("mainUiBrandName", e.target.value)}
-              placeholder="Kosongkan untuk iBooth"
+              placeholder={t("kioskBranding.brandNamePlaceholder")}
             />
           </div>
         </HigSettingsRow>
 
-        <HigSettingsRow htmlFor="branding-main-theme" label="Ganti Tema">
+        <HigSettingsRow htmlFor="branding-main-theme" label={t("kioskBranding.themeLabel")}>
           <div className="relative w-full sm:w-64">
             <select
               id="branding-main-theme"
@@ -806,9 +820,9 @@ export function KioskBrandingManager({
               }}
               className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="inherit">Gunakan Tema Aplikasi</option>
-              <option value="light">Paksa Terang</option>
-              <option value="dark">Paksa Gelap</option>
+              <option value="inherit">{t("kioskBranding.themeInherit")}</option>
+              <option value="light">{t("kioskBranding.themeLight")}</option>
+              <option value="dark">{t("kioskBranding.themeDark")}</option>
             </select>
             <ChevronDown
               aria-hidden="true"
@@ -817,11 +831,11 @@ export function KioskBrandingManager({
           </div>
         </HigSettingsRow>
 
-        <HigSettingsRow label="Ganti Logo Header">
+        <HigSettingsRow label={t("kioskBranding.headerLogo")}>
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-input bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary">
               <Upload className="h-3.5 w-3.5" />
-              Upload Logo
+              {t("kioskBranding.uploadLogo")}
               <input
                 type="file"
                 accept="image/*"
@@ -834,7 +848,7 @@ export function KioskBrandingManager({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={draft.mainUiLogoUrl}
-                  alt="Preview logo header"
+                  alt={t("kioskBranding.headerLogoAlt")}
                   className="h-9 w-auto max-w-[80px] rounded-[8px] border border-border bg-background object-contain p-0.5"
                 />
                 <Button
@@ -844,7 +858,7 @@ export function KioskBrandingManager({
                   onClick={() => updateField("mainUiLogoUrl", "")}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Remove
+                  {t("kioskShared.remove")}
                 </Button>
               </>
             )}
@@ -857,8 +871,9 @@ export function KioskBrandingManager({
       {isDirty && (
         <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-primary/30 bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
           <p className="text-sm font-semibold text-foreground">
-            Ada perubahan Branding & Sambutan yang belum diterapkan ke{" "}
-            <span className="text-primary">{selectedDevice?.device_name}</span>.
+            {t("kioskBranding.unsavedBefore")}{" "}
+            <span className="text-primary">{selectedDevice?.device_name}</span>
+            {t("kioskBranding.unsavedAfter")}
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -872,7 +887,7 @@ export function KioskBrandingManager({
                 setIsDirty(false);
               }}
             >
-              Batalkan
+              {t("kioskShared.discardChanges")}
             </Button>
             <Button
               type="button"
@@ -885,7 +900,7 @@ export function KioskBrandingManager({
               ) : (
                 <Save className="h-4 w-4" />
               )}
-              {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
+              {isSaving ? t("kioskShared.sending") : t("kioskShared.applyToKiosk")}
             </Button>
           </div>
         </div>
@@ -895,9 +910,9 @@ export function KioskBrandingManager({
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="sm:max-w-[540px]">
           <DialogHeader>
-            <DialogTitle>Pratinjau Layar Sambutan</DialogTitle>
+            <DialogTitle>{t("kioskBranding.previewTitle")}</DialogTitle>
             <DialogDescription>
-              Simulasi tampilan layar sambutan yang akan dilihat tamu saat Mode Kiosk aktif.
+              {t("kioskBranding.previewDesc")}
             </DialogDescription>
           </DialogHeader>
 
@@ -933,7 +948,7 @@ export function KioskBrandingManager({
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                   src={draft.welcomeLogoUrl}
-                  alt="Logo sambutan"
+                  alt={t("kioskBranding.welcomeLogoPreviewAlt")}
                   className="mb-1 max-h-14 w-auto object-contain"
                 />
               )}
@@ -957,7 +972,7 @@ export function KioskBrandingManager({
 
           <DialogFooter>
             <Button type="button" onClick={() => setPreviewOpen(false)}>
-              Tutup
+              {t("kioskShared.close")}
             </Button>
           </DialogFooter>
         </DialogContent>

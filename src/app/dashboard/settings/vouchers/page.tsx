@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { KioskDevice, Voucher } from "@/types/database";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function SettingsVouchersPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
   const [vouchersRes, devicesRes] = await Promise.all([
@@ -32,8 +34,8 @@ export default async function SettingsVouchersPage() {
   return (
     <HigSettingsPane>
       <HigSettingsHeader
-        title="Promo & Voucher"
-        subtitle="Buat kode promo gratis atau diskon untuk digunakan pelanggan di layar QRIS kiosk."
+        title={t("pages.vouchersTitle")}
+        subtitle={t("pages.vouchersSubtitle")}
       />
 
       <VouchersManager

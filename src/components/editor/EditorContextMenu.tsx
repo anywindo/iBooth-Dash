@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { useT } from "@/components/i18n-provider";
 import type { EditorLayer } from "@/lib/editor/editorStore";
 
 export interface EditorContextMenuState {
@@ -50,6 +51,7 @@ export function EditorContextMenu({
   onToggleVisible: (layer: EditorLayer) => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   useEffect(() => {
     if (!menu) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -84,7 +86,7 @@ export function EditorContextMenu({
         disabled={selectedCount === 0}
         onClick={onCopy}
       >
-        <span>Copy</span>
+        <span>{t("editor.context.copy")}</span>
         <kbd>⌘C</kbd>
       </button>
       <button
@@ -93,7 +95,7 @@ export function EditorContextMenu({
         disabled={!hasClipboard}
         onClick={onPaste}
       >
-        <span>Paste</span>
+        <span>{t("editor.context.paste")}</span>
         <kbd>⌘V</kbd>
       </button>
       <button
@@ -102,7 +104,7 @@ export function EditorContextMenu({
         disabled={selectedCount === 0}
         onClick={onDuplicate}
       >
-        <span>Duplicate</span>
+        <span>{t("editor.context.duplicate")}</span>
         <kbd>⌘D</kbd>
       </button>
 
@@ -114,7 +116,7 @@ export function EditorContextMenu({
         disabled={selectedCount === 0}
         onClick={onBringToFront}
       >
-        <span>Bring to Front</span>
+        <span>{t("editor.context.bringToFront")}</span>
       </button>
       <button
         type="button"
@@ -122,7 +124,7 @@ export function EditorContextMenu({
         disabled={selectedCount === 0}
         onClick={onBringForward}
       >
-        <span>Bring Forward</span>
+        <span>{t("editor.context.bringForward")}</span>
       </button>
       <button
         type="button"
@@ -130,7 +132,7 @@ export function EditorContextMenu({
         disabled={selectedCount === 0}
         onClick={onSendBackward}
       >
-        <span>Send Backward</span>
+        <span>{t("editor.context.sendBackward")}</span>
       </button>
       <button
         type="button"
@@ -138,20 +140,20 @@ export function EditorContextMenu({
         disabled={selectedCount === 0}
         onClick={onSendToBack}
       >
-        <span>Send to Back</span>
+        <span>{t("editor.context.sendToBack")}</span>
       </button>
 
       <div className="context-menu-divider" />
 
       {selectedCount >= 2 && (
         <button type="button" className="context-menu-item" onClick={onGroup}>
-          <span>Group Selection</span>
+          <span>{t("editor.context.group")}</span>
           <kbd>⌘G</kbd>
         </button>
       )}
       {selectedCount === 1 && targetLayer?.type === "group" && (
         <button type="button" className="context-menu-item" onClick={onUngroup}>
-          <span>Ungroup</span>
+          <span>{t("editor.context.ungroup")}</span>
           <kbd>⇧⌘G</kbd>
         </button>
       )}
@@ -162,7 +164,7 @@ export function EditorContextMenu({
         disabled={selectedCount === 0}
         onClick={onFlipH}
       >
-        <span>Flip Horizontal</span>
+        <span>{t("editor.context.flipH")}</span>
       </button>
       <button
         type="button"
@@ -170,7 +172,7 @@ export function EditorContextMenu({
         disabled={selectedCount === 0}
         onClick={onFlipV}
       >
-        <span>Flip Vertical</span>
+        <span>{t("editor.context.flipV")}</span>
       </button>
 
       {targetLayer && (
@@ -181,14 +183,14 @@ export function EditorContextMenu({
             className="context-menu-item"
             onClick={() => onToggleLock(targetLayer)}
           >
-            <span>{targetLayer.locked ? "Unlock" : "Lock"}</span>
+            <span>{targetLayer.locked ? t("editor.context.unlock") : t("editor.context.lock")}</span>
           </button>
           <button
             type="button"
             className="context-menu-item"
             onClick={() => onToggleVisible(targetLayer)}
           >
-            <span>{targetLayer.visible === false ? "Show" : "Hide"}</span>
+            <span>{targetLayer.visible === false ? t("editor.context.show") : t("editor.context.hide")}</span>
           </button>
         </>
       )}
@@ -200,7 +202,7 @@ export function EditorContextMenu({
         disabled={selectedCount === 0}
         onClick={onDelete}
       >
-        <span>Delete</span>
+        <span>{t("editor.context.delete")}</span>
         <kbd>⌫</kbd>
       </button>
     </div>

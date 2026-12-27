@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Palette } from "lucide-react";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { KioskDevice } from "@/types/database";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function KioskBrandingPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
   const { data: devices } = await admin
@@ -27,8 +29,8 @@ export default async function KioskBrandingPage() {
     <HigSettingsPane>
       <HigSettingsHeader
         icon={<Palette className="h-5 w-5" />}
-        title="Branding & Sambutan"
-        subtitle="Sinkronkan dan kustomisasi layar sambutan serta branding UI utama saat Mode Kiosk aktif."
+        title={t("pages.brandingTitle")}
+        subtitle={t("pages.brandingSubtitle")}
       />
 
       <KioskBrandingManager

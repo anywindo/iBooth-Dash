@@ -1,5 +1,6 @@
 import type { LegalDocumentSlug } from "@/lib/legal";
 import { LEGAL_EFFECTIVE_LABEL, LEGAL_OPERATOR } from "@/lib/legal";
+import { LEGAL_DOCUMENT_CONTENT_EN } from "@/content/legal-documents-en";
 
 export interface LegalSection {
   heading: string;
@@ -221,7 +222,7 @@ export const LEGAL_DOCUMENT_CONTENT: Record<
       {
         heading: "1. Apa yang digunakan",
         paragraphs: [
-          "iBooth Dash memakai cookie dan penyimpanan lokal yang diperlukan agar Anda dapat masuk, menjaga sesi, memilih tenant aktif, dan mengingat preferensi tampilan. Layanan ini tidak memakai cookie iklan.",
+          "iBooth Dash memakai cookie dan penyimpanan lokal yang diperlukan agar Anda dapat masuk, menjaga sesi, memilih tenant aktif, serta mengingat preferensi tampilan dan bahasa. Layanan ini tidak memakai cookie iklan.",
         ],
       },
       {
@@ -230,6 +231,7 @@ export const LEGAL_DOCUMENT_CONTENT: Record<
           "Cookie sesi autentikasi untuk menjaga status masuk dan melindungi akses dasbor.",
           "Cookie tenant aktif agar dasbor membuka usaha yang terakhir dipilih.",
           "Penyimpanan lokal tema terang atau gelap.",
+          "Penyimpanan lokal dan cookie untuk preferensi bahasa (Indonesia atau Inggris).",
           "Penyimpanan lokal email, hanya jika Anda memilih ingat email saat masuk.",
           "Cookie atau penyimpanan dari verifikasi keamanan Cloudflare Turnstile saat masuk, daftar, atau reset password.",
         ],
@@ -324,7 +326,11 @@ export const LEGAL_DOCUMENT_CONTENT: Record<
 };
 
 export function getLegalDocument(
-  slug: LegalDocumentSlug
+  slug: LegalDocumentSlug,
+  locale: "id" | "en" = "id"
 ): LegalDocumentContent {
+  if (locale === "en") {
+    return LEGAL_DOCUMENT_CONTENT_EN[slug];
+  }
   return LEGAL_DOCUMENT_CONTENT[slug];
 }

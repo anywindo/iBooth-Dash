@@ -16,6 +16,7 @@ import {
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
 import type { DeviceKioskOptions, KioskDevice } from "@/types/database";
+import { useT } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -141,6 +142,7 @@ export function KioskOptionsManager({
   tenantId: string;
   initialDevices: KioskDevice[];
 }) {
+  const t = useT();
   const [devices, setDevices] = useState<KioskDevice[]>(initialDevices);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(() => {
     const firstOnline = initialDevices.find((d) =>
@@ -251,7 +253,9 @@ export function KioskOptionsManager({
         });
         const json = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) {
-          throw new Error(json.error || `Gagal mengirim ke ${dev.device_name}`);
+          throw new Error(
+            json.error || t("kioskShared.sendFailedTo", { device: dev.device_name })
+          );
         }
       })
     );
@@ -262,7 +266,7 @@ export function KioskOptionsManager({
       showToast(
         firstErr.reason instanceof Error
           ? firstErr.reason.message
-          : "Gagal mengirim opsi Mode Kiosk",
+          : t("kioskOptions.sendFailed"),
         "error"
       );
       return false;
@@ -270,7 +274,10 @@ export function KioskOptionsManager({
 
     if (failed.length > 0) {
       showToast(
-        `${targetDevices.length - failed.length} perangkat diperbarui, ${failed.length} gagal.`,
+        t("kioskShared.partialUpdate", {
+          success: targetDevices.length - failed.length,
+          failed: failed.length,
+        }),
         "warning"
       );
       return true;
@@ -294,7 +301,7 @@ export function KioskOptionsManager({
       const ok = await pushKioskOptions(
         [selectedDevice],
         optionsWithoutActive,
-        `Opsi Mode Kiosk dikirim ke ${selectedDevice.device_name}.`
+        t("kioskOptions.appliedToDevice", { device: selectedDevice.device_name })
       );
       if (ok) {
         pendingSaveRef.current = mergeKioskOptions({
@@ -310,7 +317,7 @@ export function KioskOptionsManager({
   async function handleApplyToAllOnline() {
     const onlineDevices = devices.filter((d) => isDeviceOnline(d.last_seen_at));
     if (onlineDevices.length === 0) {
-      showToast("Tidak ada perangkat kiosk yang sedang online.", "warning");
+      showToast(t("kioskShared.noOnlineDevices"), "warning");
       return;
     }
     setIsSaving(true);
@@ -325,7 +332,7 @@ export function KioskOptionsManager({
       const ok = await pushKioskOptions(
         onlineDevices,
         optionsWithoutActive,
-        `Opsi Mode Kiosk dikirim ke ${onlineDevices.length} perangkat online.`
+        t("kioskOptions.appliedToOnline", { count: onlineDevices.length })
       );
       if (ok) {
         pendingSaveRef.current = mergeKioskOptions({
@@ -347,8 +354,8 @@ export function KioskOptionsManager({
         [selectedDevice],
         { kioskActive: nextActive },
         nextActive
-          ? `Perintah Masuk Mode Kiosk dikirim ke ${selectedDevice.device_name}.`
-          : `Perintah Keluar Mode Kiosk dikirim ke ${selectedDevice.device_name}.`
+          ? t("kioskOptions.enterSent", { device: selectedDevice.device_name })
+          : t("kioskOptions.exitSent", { device: selectedDevice.device_name })
       );
       if (ok) {
         setDraft((prev) => ({ ...prev, kioskActive: nextActive }));
@@ -369,16 +376,19 @@ export function KioskOptionsManager({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(json.error || `Gagal mereset layar ${selectedDevice.device_name}`);
+        throw new Error(
+          json.error ||
+            t("kioskOptions.resetFailedTo", { device: selectedDevice.device_name })
+        );
       }
       setConfirmResetHome(false);
       showToast(
-        `Perintah reset ke beranda dikirim ke ${selectedDevice.device_name}.`,
+        t("kioskOptions.resetSent", { device: selectedDevice.device_name }),
         "success"
       );
     } catch (error) {
       showToast(
-        error instanceof Error ? error.message : "Gagal mereset layar kiosk",
+        error instanceof Error ? error.message : t("kioskOptions.resetFailed"),
         "error"
       );
     } finally {
@@ -399,14 +409,14 @@ export function KioskOptionsManager({
       <div className="rounded-[16px] border border-border bg-card p-8 text-center">
         <MonitorSmartphone className="mx-auto mb-3 h-9 w-9 text-muted-foreground" />
         <p className="text-base font-bold text-foreground">
-          Belum ada perangkat kiosk terdaftar
+          {t("kioskShared.noDevicesTitle")}
         </p>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Daftarkan dan hubungkan aplikasi desktop iBooth terlebih dahulu agar opsi Mode Kiosk dapat disinkronkan.
+          {t("kioskOptions.emptyDesc")}
         </p>
         <div className="mt-4">
           <Button asChild>
-            <Link href="/dashboard/devices">Buka Halaman Perangkat</Link>
+            <Link href="/dashboard/devices">{t("kioskShared.openDevices")}</Link>
           </Button>
         </div>
       </div>
@@ -429,7 +439,7 @@ export function KioskOptionsManager({
                 onlineSelected ? "bg-[hsl(var(--ok-fg))]" : "bg-muted-foreground/40"
               }`}
             />
-            Perangkat Target
+            {t("kioskShared.targetDevice")}
           </div>
           <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
             <select
@@ -441,7 +451,12 @@ export function KioskOptionsManager({
                 const online = isDeviceOnline(d.last_seen_at);
                 return (
                   <option key={d.id} value={d.id}>
-                    {d.device_name} ({online ? "Online" : "Offline"})
+                    {t("kioskShared.deviceOption", {
+                      name: d.device_name,
+                      status: online
+                        ? t("kioskShared.online")
+                        : t("kioskShared.offline"),
+                    })}
                   </option>
                 );
               })}
@@ -453,7 +468,7 @@ export function KioskOptionsManager({
           </div>
           {!hasKioskSnapshot && (
             <span className="text-xs text-muted-foreground">
-              Menunggu heartbeat opsi kiosk pertama (menampilkan default)
+              {t("kioskOptions.waitingHeartbeat")}
             </span>
           )}
         </div>
@@ -470,10 +485,10 @@ export function KioskOptionsManager({
               {isSaving ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Mengirim ke kiosk...
+                  {t("kioskShared.sending")}
                 </>
               ) : (
-                "Terapkan ke Semua Online"
+                t("kioskShared.applyAllOnline")
               )}
             </Button>
           )}
@@ -490,20 +505,20 @@ export function KioskOptionsManager({
             ) : (
               <Check className="h-4 w-4" />
             )}
-            {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
+            {isSaving ? t("kioskShared.sending") : t("kioskShared.applyToKiosk")}
           </Button>
         </div>
       </div>
 
       {/* 1. MODE KIOSK */}
       <HigSettingsSection
-        title="Mode Kiosk"
-        footer="Setelan: Ctrl+Shift+S di Windows/Linux, Cmd+Shift+S di macOS. Timer dijeda selama di Setelan."
+        title={t("kioskOptions.modeTitle")}
+        footer={t("kioskOptions.modeFooter")}
       >
         <HigSettingsRow
           label={
             <span>
-              Status:{" "}
+              {t("kioskOptions.statusLabel")}{" "}
               <span
                 className={
                   draft.kioskActive
@@ -511,11 +526,13 @@ export function KioskOptionsManager({
                     : "text-muted-foreground"
                 }
               >
-                {draft.kioskActive ? "Aktif" : "Mati"}
+                {draft.kioskActive
+                  ? t("kioskOptions.statusOn")
+                  : t("kioskOptions.statusOff")}
               </span>
             </span>
           }
-          description="Kunci iBooth dalam mode layar penuh agar tidak bisa diminimize atau ditutup."
+          description={t("kioskOptions.modeDesc")}
         >
           <div className="flex flex-wrap items-center justify-end gap-2">
             {draft.kioskActive && (
@@ -531,12 +548,12 @@ export function KioskOptionsManager({
                 {isResettingHome ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    Mengirim...
+                    {t("kioskShared.sendingShort")}
                   </>
                 ) : (
                   <>
                     <Home className="h-4 w-4" />
-                    Reset ke Beranda
+                    {t("kioskOptions.resetHome")}
                   </>
                 )}
               </Button>
@@ -551,17 +568,17 @@ export function KioskOptionsManager({
               {isTogglingMode ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Mengirim ke kiosk...
+                  {t("kioskShared.sending")}
                 </>
               ) : draft.kioskActive ? (
                 <>
                   <Minimize2 className="h-4 w-4" />
-                  Keluar Mode Kiosk
+                  {t("kioskOptions.exitMode")}
                 </>
               ) : (
                 <>
                   <Maximize2 className="h-4 w-4" />
-                  Masuk Mode Kiosk
+                  {t("kioskOptions.enterMode")}
                 </>
               )}
             </Button>
@@ -577,10 +594,12 @@ export function KioskOptionsManager({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reset ke Beranda?</DialogTitle>
+            <DialogTitle>{t("kioskOptions.resetHomeTitle")}</DialogTitle>
             <DialogDescription>
-              Sesi aktif di {selectedDevice?.device_name ?? "kiosk"} akan
-              dibatalkan dan layar dikembalikan ke tampilan awal.
+              {t("kioskOptions.resetHomeDesc", {
+                device:
+                  selectedDevice?.device_name ?? t("kioskShared.kioskFallback"),
+              })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -590,7 +609,7 @@ export function KioskOptionsManager({
               disabled={isResettingHome}
               onClick={() => setConfirmResetHome(false)}
             >
-              Batal
+              {t("kioskShared.cancel")}
             </Button>
             <Button
               type="button"
@@ -600,10 +619,10 @@ export function KioskOptionsManager({
               {isResettingHome ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Mengirim...
+                  {t("kioskShared.sendingShort")}
                 </>
               ) : (
-                "Reset ke Beranda"
+                t("kioskOptions.resetHome")
               )}
             </Button>
           </DialogFooter>
@@ -612,13 +631,13 @@ export function KioskOptionsManager({
 
       {/* 2. SESI KIOSK */}
       <HigSettingsSection
-        title="Sesi Kiosk"
-        footer="Atur durasi sesi dan batas cetak. Timer baru mulai setelah masuk ke antarmuka utama."
+        title={t("kioskOptions.sessionTitle")}
+        footer={t("kioskOptions.sessionFooter")}
       >
         <HigSettingsRow
           htmlFor="kiosk-session-timer"
-          label="Timer Sesi (menit)"
-          description="0 = tanpa batas (timer disembunyikan). Peringatan muncul saat tersisa 2 menit dan 1 menit."
+          label={t("kioskOptions.sessionTimer")}
+          description={t("kioskOptions.sessionTimerDesc")}
         >
           <div className="w-24">
             <Input
@@ -640,8 +659,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-max-print"
-          label="Maks. Jumlah Cetak"
-          description="0 = tanpa batas. Tombol cetak terkunci setelah mencetak untuk mencegah cetak ganda."
+          label={t("kioskOptions.maxPrints")}
+          description={t("kioskOptions.maxPrintsDesc")}
         >
           <div className="w-24">
             <Input
@@ -664,7 +683,7 @@ export function KioskOptionsManager({
 
       {/* 3. AKSES & HEADER */}
       <HigSettingsSection
-        title="Akses & Header"
+        title={t("kioskOptions.accessTitle")}
         action={
           <Button
             type="button"
@@ -673,15 +692,15 @@ export function KioskOptionsManager({
             onClick={handleResetDefaults}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset Default
+            {t("kioskShared.resetDefault")}
           </Button>
         }
-        footer="Atur fitur dan kontrol mana yang disembunyikan atau diizinkan saat Mode Kiosk aktif. Keluar dari Mode Kiosk akan memulihkan akses penuh."
+        footer={t("kioskOptions.accessFooter")}
       >
         <HigSettingsRow
           htmlFor="kiosk-disable-login"
-          label="Nonaktifkan Login & Menu Akun"
-          description="Sembunyikan tombol Login / Akun di header dan blokir /auth saat Mode Kiosk aktif. Gunakan Ctrl/Cmd+Shift+S untuk membuka Setelan."
+          label={t("kioskOptions.disableLogin")}
+          description={t("kioskOptions.disableLoginDesc")}
         >
           <HigSwitch
             id="kiosk-disable-login"
@@ -692,8 +711,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-editing"
-          label="Nonaktifkan Edit & Editor"
-          description='Sembunyikan tombol "Template Baru", Edit, Hapus, dan tombol buka editor serta blokir akses ke editor template saat Mode Kiosk aktif.'
+          label={t("kioskOptions.disableEditing")}
+          description={t("kioskOptions.disableEditingDesc")}
         >
           <HigSwitch
             id="kiosk-disable-editing"
@@ -704,8 +723,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-lang"
-          label="Sembunyikan Pengalih Bahasa"
-          description="Sembunyikan tombol bahasa EN / ID di header selama Mode Kiosk."
+          label={t("kioskOptions.hideLang")}
+          description={t("kioskOptions.hideLangDesc")}
         >
           <HigSwitch
             id="kiosk-disable-lang"
@@ -716,8 +735,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-theme"
-          label="Sembunyikan Pengalih Tema"
-          description="Sembunyikan tombol tema terang / gelap di header selama Mode Kiosk."
+          label={t("kioskOptions.hideTheme")}
+          description={t("kioskOptions.hideThemeDesc")}
         >
           <HigSwitch
             id="kiosk-disable-theme"
@@ -728,8 +747,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-tutorial"
-          label="Nonaktifkan Tutorial Panduan"
-          description="Cegah tutorial muncul otomatis untuk tamu dan sembunyikan tombol Bantuan di header."
+          label={t("kioskOptions.disableTutorial")}
+          description={t("kioskOptions.disableTutorialDesc")}
         >
           <HigSwitch
             id="kiosk-disable-tutorial"
@@ -740,11 +759,11 @@ export function KioskOptionsManager({
       </HigSettingsSection>
 
       {/* 5. KATALOG & NAVIGASI */}
-      <HigSettingsSection title="Katalog & Navigasi">
+      <HigSettingsSection title={t("kioskOptions.catalogTitle")}>
         <HigSettingsRow
           htmlFor="kiosk-disable-cloud"
-          label="Hanya Template Lokal (Sembunyikan Cloud)"
-          description="Kunci katalog ke Template Lokal dan sembunyikan tab Template Cloud selama Mode Kiosk."
+          label={t("kioskOptions.localOnly")}
+          description={t("kioskOptions.localOnlyDesc")}
         >
           <HigSwitch
             id="kiosk-disable-cloud"
@@ -755,8 +774,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-filters"
-          label="Sembunyikan Sidebar Filter & Pencarian"
-          description="Sembunyikan sidebar filter dan pencarian di katalog agar tampilan galeri sentuh lebih sederhana."
+          label={t("kioskOptions.hideFilters")}
+          description={t("kioskOptions.hideFiltersDesc")}
         >
           <HigSwitch
             id="kiosk-disable-filters"
@@ -767,8 +786,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-social"
-          label="Sembunyikan Suka, Rating & Bagikan Template"
-          description="Sembunyikan jumlah suka, rating bintang, dan tombol bagikan template di kartu katalog serta panel detail."
+          label={t("kioskOptions.hideSocial")}
+          description={t("kioskOptions.hideSocialDesc")}
         >
           <HigSwitch
             id="kiosk-disable-social"
@@ -779,8 +798,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-allow-back-catalog"
-          label="Izinkan Kembali ke Katalog"
-          description="Izinkan tamu kembali dari layar Booth atau Pratinjau untuk memilih template lain."
+          label={t("kioskOptions.allowBackCatalog")}
+          description={t("kioskOptions.allowBackCatalogDesc")}
         >
           <HigSwitch
             id="kiosk-allow-back-catalog"
@@ -791,11 +810,11 @@ export function KioskOptionsManager({
       </HigSettingsSection>
 
       {/* 6. KAMERA BOOTH */}
-      <HigSettingsSection title="Kamera Booth">
+      <HigSettingsSection title={t("kioskOptions.cameraTitle")}>
         <HigSettingsRow
           htmlFor="kiosk-disable-cam-select"
-          label="Kunci Pemilih Kamera"
-          description="Sembunyikan dropdown pemilih kamera di Booth agar tamu tidak mengganti kamera booth."
+          label={t("kioskOptions.lockCamera")}
+          description={t("kioskOptions.lockCameraDesc")}
         >
           <HigSwitch
             id="kiosk-disable-cam-select"
@@ -806,8 +825,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-effects"
-          label="Nonaktifkan Filter & Efek"
-          description="Sembunyikan sidebar filter / LUT langsung dan pemilih Duotone di Booth."
+          label={t("kioskOptions.disableEffects")}
+          description={t("kioskOptions.disableEffectsDesc")}
         >
           <HigSwitch
             id="kiosk-disable-effects"
@@ -818,8 +837,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-retake"
-          label="Nonaktifkan Foto Ulang & Reset Semua"
-          description="Sembunyikan tombol Foto Ulang dan Reset Semua, nonaktifkan pintasan R, serta cegah ketuk slot terisi."
+          label={t("kioskOptions.disableRetake")}
+          description={t("kioskOptions.disableRetakeDesc")}
         >
           <HigSwitch
             id="kiosk-disable-retake"
@@ -830,8 +849,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-mirror"
-          label="Sembunyikan Tombol Cermin Kamera"
-          description="Sembunyikan tombol cermin horizontal di kontrol kamera Booth."
+          label={t("kioskOptions.hideMirror")}
+          description={t("kioskOptions.hideMirrorDesc")}
         >
           <HigSwitch
             id="kiosk-disable-mirror"
@@ -842,8 +861,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-timer-ctrl"
-          label="Sembunyikan Kontrol Timer Hitung Mundur"
-          description="Sembunyikan tombol durasi hitung mundur (0d / 3d / 5d / 10d) di Booth."
+          label={t("kioskOptions.hideTimer")}
+          description={t("kioskOptions.hideTimerDesc")}
         >
           <HigSwitch
             id="kiosk-disable-timer-ctrl"
@@ -854,8 +873,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-auto-mode"
-          label="Sembunyikan Mode Foto Otomatis"
-          description="Sembunyikan tombol Auto untuk pengambilan foto beruntun otomatis di Booth."
+          label={t("kioskOptions.hideAuto")}
+          description={t("kioskOptions.hideAutoDesc")}
         >
           <HigSwitch
             id="kiosk-disable-auto-mode"
@@ -866,11 +885,11 @@ export function KioskOptionsManager({
       </HigSettingsSection>
 
       {/* 7. PRATINJAU, CETAK & BAGIKAN */}
-      <HigSettingsSection title="Pratinjau, Cetak & Bagikan">
+      <HigSettingsSection title={t("kioskOptions.previewTitle")}>
         <HigSettingsRow
           htmlFor="kiosk-disable-printing"
-          label="Nonaktifkan Cetak"
-          description="Sembunyikan pengatur jumlah salinan dan tombol Cetak di layar Pratinjau (untuk booth digital/QR saja)."
+          label={t("kioskOptions.disablePrinting")}
+          description={t("kioskOptions.disablePrintingDesc")}
         >
           <HigSwitch
             id="kiosk-disable-printing"
@@ -881,8 +900,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-qr"
-          label="Nonaktifkan Berbagi Kode QR"
-          description="Sembunyikan tombol Dapatkan Kode QR di layar Pratinjau (untuk acara cetak saja atau offline)."
+          label={t("kioskOptions.disableQr")}
+          description={t("kioskOptions.disableQrDesc")}
         >
           <HigSwitch
             id="kiosk-disable-qr"
@@ -893,8 +912,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-allow-download"
-          label="Izinkan Unduh Langsung & Setelan Ekspor"
-          description="Tampilkan tombol Unduh, Foto Satuan, dan Setelan Ekspor di layar Pratinjau selama Mode Kiosk."
+          label={t("kioskOptions.allowDownload")}
+          description={t("kioskOptions.allowDownloadDesc")}
         >
           <HigSwitch
             id="kiosk-allow-download"
@@ -905,8 +924,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-live"
-          label="Nonaktifkan Live Photo & Loop GIF"
-          description="Lewati perekaman/encoding Live Strip MP4, Live Photo, dan Loop GIF agar sesi foto lebih cepat."
+          label={t("kioskOptions.disableLive")}
+          description={t("kioskOptions.disableLiveDesc")}
         >
           <HigSwitch
             id="kiosk-disable-live"
@@ -917,8 +936,8 @@ export function KioskOptionsManager({
 
         <HigSettingsRow
           htmlFor="kiosk-disable-back-booth"
-          label="Nonaktifkan Kembali ke Booth"
-          description="Sembunyikan tombol Kembali ke Booth di layar Pratinjau agar tamu tidak kembali memotret ulang."
+          label={t("kioskOptions.disableBackBooth")}
+          description={t("kioskOptions.disableBackBoothDesc")}
         >
           <HigSwitch
             id="kiosk-disable-back-booth"
@@ -932,8 +951,9 @@ export function KioskOptionsManager({
       {isDirty && (
         <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-primary/30 bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
           <p className="text-sm font-semibold text-foreground">
-            Ada perubahan opsi Mode Kiosk yang belum diterapkan ke{" "}
-            <span className="text-primary">{selectedDevice?.device_name}</span>.
+            {t("kioskOptions.unsavedBefore")}{" "}
+            <span className="text-primary">{selectedDevice?.device_name}</span>
+            {t("kioskOptions.unsavedAfter")}
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -947,7 +967,7 @@ export function KioskOptionsManager({
                 setIsDirty(false);
               }}
             >
-              Batalkan
+              {t("kioskShared.discardChanges")}
             </Button>
             <Button
               type="button"
@@ -960,7 +980,7 @@ export function KioskOptionsManager({
               ) : (
                 <Save className="h-4 w-4" />
               )}
-              {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
+              {isSaving ? t("kioskShared.sending") : t("kioskShared.applyToKiosk")}
             </Button>
           </div>
         </div>

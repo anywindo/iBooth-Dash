@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useT } from "@/components/i18n-provider";
 
 export function SaveSuccessModal({
   isOpen,
@@ -17,6 +18,7 @@ export function SaveSuccessModal({
   onSyncKiosk?: () => void;
   syncing?: boolean;
 }) {
+  const t = useT();
   if (!isOpen) return null;
 
   return (
@@ -45,7 +47,7 @@ export function SaveSuccessModal({
         }}
       >
         <h3 style={{ margin: "0 0 10px 0", fontSize: "18px", fontWeight: 700 }}>
-          Template Tersimpan
+          {t("editor.saveModal.title")}
         </h3>
         <p
           style={{
@@ -56,8 +58,8 @@ export function SaveSuccessModal({
           }}
         >
           {scope === "local"
-            ? "Template Lokal / Kiosk berhasil disimpan ke ruang kerja tenant Anda. Anda dapat langsung mengirimnya ke perangkat kiosk sekarang."
-            : "Template Cloud berhasil disimpan ke akun Anda dan akan tampil di katalog iBooth."}
+            ? t("editor.saveModal.localBody")
+            : t("editor.saveModal.cloudBody")}
         </p>
         <div
           style={{
@@ -72,14 +74,14 @@ export function SaveSuccessModal({
             className="ed-btn ed-btn-secondary"
             onClick={onContinue}
           >
-            Lanjut Edit
+            {t("editor.saveModal.continueEdit")}
           </button>
           <button
             type="button"
             className="ed-btn ed-btn-secondary"
             onClick={onGoTemplates}
           >
-            Daftar Template
+            {t("editor.saveModal.templateList")}
           </button>
           {scope === "local" && onSyncKiosk && (
             <button
@@ -88,7 +90,9 @@ export function SaveSuccessModal({
               disabled={syncing}
               onClick={onSyncKiosk}
             >
-              {syncing ? "Menyinkronkan..." : "Sinkronkan ke Kiosk"}
+              {syncing
+                ? t("editor.saveModal.syncing")
+                : t("editor.saveModal.syncKiosk")}
             </button>
           )}
         </div>

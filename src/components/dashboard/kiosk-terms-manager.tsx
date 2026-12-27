@@ -13,6 +13,7 @@ import {
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
 import type { DeviceKioskOptions, KioskDevice } from "@/types/database";
+import { useT } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
@@ -66,6 +67,7 @@ export function KioskTermsManager({
   tenantId: string;
   initialDevices: KioskDevice[];
 }) {
+  const t = useT();
   const [devices, setDevices] = useState<KioskDevice[]>(initialDevices);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(() => {
     const firstOnline = initialDevices.find((d) =>
@@ -166,7 +168,9 @@ export function KioskTermsManager({
         });
         const json = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) {
-          throw new Error(json.error || `Gagal mengirim ke ${dev.device_name}`);
+          throw new Error(
+            json.error || t("kioskShared.sendFailedTo", { device: dev.device_name })
+          );
         }
       })
     );
@@ -177,7 +181,7 @@ export function KioskTermsManager({
       showToast(
         firstErr.reason instanceof Error
           ? firstErr.reason.message
-          : "Gagal mengirim Syarat Kiosk",
+          : t("kioskTerms.sendFailed"),
         "error"
       );
       return false;
@@ -185,7 +189,10 @@ export function KioskTermsManager({
 
     if (failed.length > 0) {
       showToast(
-        `${targetDevices.length - failed.length} perangkat diperbarui, ${failed.length} gagal.`,
+        t("kioskShared.partialUpdate", {
+          success: targetDevices.length - failed.length,
+          failed: failed.length,
+        }),
         "warning"
       );
       return true;
@@ -206,7 +213,7 @@ export function KioskTermsManager({
       const ok = await pushTerms(
         [selectedDevice],
         payload,
-        `Syarat Kiosk dikirim ke ${selectedDevice.device_name}.`
+        t("kioskTerms.sentToDevice", { device: selectedDevice.device_name })
       );
       if (ok) {
         pendingSaveRef.current = payload;
@@ -221,7 +228,7 @@ export function KioskTermsManager({
   async function handleApplyToAllOnline() {
     const onlineDevices = devices.filter((d) => isDeviceOnline(d.last_seen_at));
     if (onlineDevices.length === 0) {
-      showToast("Tidak ada perangkat kiosk yang sedang online.", "warning");
+      showToast(t("kioskShared.noOnlineDevices"), "warning");
       return;
     }
     setIsSaving(true);
@@ -233,7 +240,7 @@ export function KioskTermsManager({
       const ok = await pushTerms(
         onlineDevices,
         payload,
-        `Syarat Kiosk dikirim ke ${onlineDevices.length} perangkat online.`
+        t("kioskTerms.sentToOnline", { count: onlineDevices.length })
       );
       if (ok) {
         pendingSaveRef.current = payload;
@@ -250,14 +257,14 @@ export function KioskTermsManager({
       <div className="rounded-[16px] border border-border bg-card p-8 text-center">
         <MonitorSmartphone className="mx-auto mb-3 h-9 w-9 text-muted-foreground" />
         <p className="text-base font-bold text-foreground">
-          Belum ada perangkat kiosk terdaftar
+          {t("kioskShared.noDevicesTitle")}
         </p>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Daftarkan dan hubungkan aplikasi desktop iBooth terlebih dahulu agar Syarat Kiosk dapat disinkronkan.
+          {t("kioskTerms.emptyDesc")}
         </p>
         <div className="mt-4">
           <Button asChild>
-            <Link href="/dashboard/devices">Buka Halaman Perangkat</Link>
+            <Link href="/dashboard/devices">{t("kioskShared.openDevices")}</Link>
           </Button>
         </div>
       </div>
@@ -279,7 +286,7 @@ export function KioskTermsManager({
                 onlineSelected ? "bg-[hsl(var(--ok-fg))]" : "bg-muted-foreground/40"
               }`}
             />
-            Perangkat Target
+            {t("kioskShared.targetDevice")}
           </div>
           <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
             <select
@@ -291,7 +298,12 @@ export function KioskTermsManager({
                 const online = isDeviceOnline(d.last_seen_at);
                 return (
                   <option key={d.id} value={d.id}>
-                    {d.device_name} ({online ? "Online" : "Offline"})
+                    {t("kioskShared.deviceOption", {
+                      name: d.device_name,
+                      status: online
+                        ? t("kioskShared.online")
+                        : t("kioskShared.offline"),
+                    })}
                   </option>
                 );
               })}
@@ -303,7 +315,7 @@ export function KioskTermsManager({
           </div>
           {!hasKioskSnapshot && (
             <span className="text-xs text-muted-foreground">
-              Menunggu heartbeat opsi kiosk pertama (menampilkan default)
+              {t("kioskTerms.waitingHeartbeat")}
             </span>
           )}
         </div>
@@ -320,10 +332,10 @@ export function KioskTermsManager({
               {isSaving ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Mengirim ke kiosk...
+                  {t("kioskShared.sending")}
                 </>
               ) : (
-                "Terapkan ke Semua Online"
+                t("kioskShared.applyAllOnline")
               )}
             </Button>
           )}
@@ -340,19 +352,19 @@ export function KioskTermsManager({
             ) : (
               <Check className="h-4 w-4" />
             )}
-            {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
+            {isSaving ? t("kioskShared.sending") : t("kioskShared.applyToKiosk")}
           </Button>
         </div>
       </div>
 
       <HigSettingsSection
-        title="Syarat Kiosk"
-        footer="Persetujuan Syarat & Privasi diminta di awal sesi. Tamu perlu menggulir sampai bawah untuk menyetujui."
+        title={t("kioskTerms.sectionTitle")}
+        footer={t("kioskTerms.sectionFooter")}
       >
         <HigSettingsRow
           htmlFor="kiosk-terms-enabled"
           icon={<FileText className="h-4 w-4" />}
-          label="Require Terms & Privacy Acceptance"
+          label={t("kioskTerms.requireAcceptance")}
         >
           <HigSwitch
             id="kiosk-terms-enabled"
@@ -363,7 +375,7 @@ export function KioskTermsManager({
 
         {draft.termsEnabled && (
           <>
-            <HigSettingsRow htmlFor="kiosk-terms-title" label="Screen Title">
+            <HigSettingsRow htmlFor="kiosk-terms-title" label={t("kioskTerms.screenTitle")}>
               <div className="w-full sm:w-64">
                 <Input
                   id="kiosk-terms-title"
@@ -377,13 +389,13 @@ export function KioskTermsManager({
 
             <HigSettingsRow
               htmlFor="kiosk-terms-markdown"
-              label="Custom Terms & Privacy Markdown (optional)"
+              label={t("kioskTerms.customMarkdown")}
               stacked
             >
               <textarea
                 id="kiosk-terms-markdown"
                 rows={4}
-                placeholder="Leave empty to use the built-in iBooth Terms of Service & Privacy Policy."
+                placeholder={t("kioskTerms.markdownPlaceholder")}
                 value={draft.customTermsMarkdown}
                 onChange={(e) =>
                   updateField("customTermsMarkdown", e.target.value)
@@ -398,8 +410,9 @@ export function KioskTermsManager({
       {isDirty && (
         <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-primary/30 bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
           <p className="text-sm font-semibold text-foreground">
-            Ada perubahan Syarat Kiosk yang belum diterapkan ke{" "}
-            <span className="text-primary">{selectedDevice?.device_name}</span>.
+            {t("kioskTerms.unsavedBefore")}{" "}
+            <span className="text-primary">{selectedDevice?.device_name}</span>
+            {t("kioskTerms.unsavedAfter")}
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -413,7 +426,7 @@ export function KioskTermsManager({
                 setIsDirty(false);
               }}
             >
-              Batalkan
+              {t("kioskShared.discardChanges")}
             </Button>
             <Button
               type="button"
@@ -426,7 +439,7 @@ export function KioskTermsManager({
               ) : (
                 <Save className="h-4 w-4" />
               )}
-              {isSaving ? "Mengirim ke kiosk..." : "Terapkan ke Kiosk"}
+              {isSaving ? t("kioskShared.sending") : t("kioskShared.applyToKiosk")}
             </Button>
           </div>
         </div>

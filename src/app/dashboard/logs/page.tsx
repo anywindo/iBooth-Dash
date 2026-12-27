@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
@@ -17,6 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function LogsPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
   const [devicesRes, commandsRes, usageLogsRes] = await Promise.all([
@@ -45,8 +47,8 @@ export default async function LogsPage() {
   return (
     <HigSettingsPane>
       <HigSettingsHeader
-        title="Log & Aktivitas"
-        subtitle="Pantau penggunaan mesin kiosk, telemetri berkala, dan riwayat perintah jarak jauh."
+        title={t("pages.logsTitle")}
+        subtitle={t("pages.logsSubtitle")}
       />
 
       <LogsManager

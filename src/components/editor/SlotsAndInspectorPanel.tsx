@@ -24,6 +24,16 @@ import {
   ensureGoogleFontLoaded,
 } from "@/lib/editor/layerModel";
 import type { EditorLayer, EditorTemplate } from "@/lib/editor/editorStore";
+import { useT } from "@/components/i18n-provider";
+
+function layerTypeLabel(
+  t: (key: string) => string,
+  type: string
+): string {
+  const typeKey = `editor.layerTypes.${type}`;
+  const typeLabel = t(typeKey);
+  return typeLabel === typeKey ? type.toUpperCase() : typeLabel;
+}
 
 function InspectorSection({
   title,
@@ -108,6 +118,7 @@ export function SlotsAndInspectorPanel({
   onMatchSlotSizes: () => void;
   onApplyCornerRadiusAll: (radius: number) => void;
 }) {
+  const t = useT();
   const [layoutMargin, setLayoutMargin] = useState(48);
   const [layoutGap, setLayoutGap] = useState(24);
 
@@ -145,7 +156,7 @@ export function SlotsAndInspectorPanel({
 
   return (
     <aside className="panel right">
-      <InspectorSection title="Layout Slot" note="Grid & perataan">
+      <InspectorSection title={t("editor.inspector.layoutTitle")} note={t("editor.inspector.layoutNote")}>
         <div className="layout-preset-grid">
           {LAYOUT_PRESETS.map((preset) => (
             <button
@@ -161,7 +172,7 @@ export function SlotsAndInspectorPanel({
                   roundedEnabled ? cornerRadius : 0
                 )
               }
-              title={`Terapkan layout grid ${preset.label}`}
+              title={t("editor.inspector.applyLayout", { label: preset.label })}
             >
               {preset.label}
             </button>
@@ -170,7 +181,7 @@ export function SlotsAndInspectorPanel({
 
         <div className="form-grid">
           <label>
-            Margin (px)
+            {t("editor.inspector.margin")}
             <input
               type="number"
               min="0"
@@ -180,7 +191,7 @@ export function SlotsAndInspectorPanel({
             />
           </label>
           <label>
-            Jarak (px)
+            {t("editor.inspector.gap")}
             <input
               type="number"
               min="0"
@@ -197,27 +208,27 @@ export function SlotsAndInspectorPanel({
             className="ed-btn ed-btn-secondary"
             disabled={slotLayers.length < 3}
             onClick={() => onDistributeSlots("v")}
-            title="Ratakan jarak vertikal"
+            title={t("editor.inspector.spaceVTitle")}
           >
-            Space V
+            {t("editor.inspector.spaceV")}
           </button>
           <button
             type="button"
             className="ed-btn ed-btn-secondary"
             disabled={slotLayers.length < 3}
             onClick={() => onDistributeSlots("h")}
-            title="Ratakan jarak horizontal"
+            title={t("editor.inspector.spaceHTitle")}
           >
-            Space H
+            {t("editor.inspector.spaceH")}
           </button>
           <button
             type="button"
             className="ed-btn ed-btn-secondary"
             disabled={slotLayers.length < 2}
             onClick={onMatchSlotSizes}
-            title="Samakan ukuran semua slot"
+            title={t("editor.inspector.sameSizeTitle")}
           >
-            Same Size
+            {t("editor.inspector.sameSize")}
           </button>
         </div>
 
@@ -231,12 +242,12 @@ export function SlotsAndInspectorPanel({
               onApplyCornerRadiusAll(checked ? cornerRadius || 16 : 0);
             }}
           />
-          <span>Sudut Membulat (Rounded)</span>
+          <span>{t("editor.inspector.rounded")}</span>
         </label>
 
         {roundedEnabled && (
           <label>
-            Corner Radius (px)
+            {t("editor.inspector.cornerRadiusPx")}
             <input
               type="number"
               min="0"
@@ -254,24 +265,24 @@ export function SlotsAndInspectorPanel({
       </InspectorSection>
 
       <InspectorSection
-        title="Inspector"
+        title={t("editor.inspector.title")}
         note={
           isMulti
-            ? `${selectedLayers.length} dipilih`
+            ? t("editor.inspector.selectedCount", { count: selectedLayers.length })
             : selectedLayer
               ? selectedLayer.name
-              : "Belum ada layer dipilih"
+              : t("editor.inspector.noLayerSelected")
         }
       >
         {isMulti ? (
           <>
             <div className="inspector-summary">
-              <strong>{selectedLayers.length} Layer Dipilih</strong>
-              <span>Sejajarkan, grupkan, atau ubah bersama</span>
+              <strong>{t("editor.inspector.selectedLayers", { count: selectedLayers.length })}</strong>
+              <span>{t("editor.inspector.multiHint")}</span>
             </div>
 
             <div>
-              <span className="ed-mini-label">Sejajarkan</span>
+              <span className="ed-mini-label">{t("editor.inspector.align")}</span>
               <div
                 className="align-toolbar"
                 style={{ gridTemplateColumns: "repeat(6, 1fr)" }}
@@ -279,7 +290,7 @@ export function SlotsAndInspectorPanel({
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Align Left"
+                  title={t("editor.inspector.alignLeft")}
                   onClick={() => onAlignSelected("left")}
                 >
                   <AlignLeft size={14} />
@@ -287,7 +298,7 @@ export function SlotsAndInspectorPanel({
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Align Center H"
+                  title={t("editor.inspector.alignCenterH")}
                   onClick={() => onAlignSelected("centerH")}
                 >
                   <AlignCenterHorizontal size={14} />
@@ -295,7 +306,7 @@ export function SlotsAndInspectorPanel({
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Align Right"
+                  title={t("editor.inspector.alignRight")}
                   onClick={() => onAlignSelected("right")}
                 >
                   <AlignRight size={14} />
@@ -303,7 +314,7 @@ export function SlotsAndInspectorPanel({
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Align Top"
+                  title={t("editor.inspector.alignTop")}
                   onClick={() => onAlignSelected("top")}
                 >
                   <AlignStartVertical size={14} />
@@ -311,7 +322,7 @@ export function SlotsAndInspectorPanel({
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Align Center V"
+                  title={t("editor.inspector.alignCenterV")}
                   onClick={() => onAlignSelected("centerV")}
                 >
                   <AlignCenterVertical size={14} />
@@ -319,7 +330,7 @@ export function SlotsAndInspectorPanel({
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Align Bottom"
+                  title={t("editor.inspector.alignBottom")}
                   onClick={() => onAlignSelected("bottom")}
                 >
                   <AlignEndVertical size={14} />
@@ -333,28 +344,28 @@ export function SlotsAndInspectorPanel({
                 className="ed-btn ed-btn-primary"
                 onClick={onGroupSelected}
               >
-                <FolderPlus size={14} /> Group (⌘G)
+                <FolderPlus size={14} /> {t("editor.inspector.group")}
               </button>
               <button
                 type="button"
                 className="ed-btn ed-btn-secondary"
                 onClick={onDuplicateLayer}
               >
-                Duplicate
+                {t("editor.inspector.duplicate")}
               </button>
               <button
                 type="button"
                 className="ed-btn ed-btn-secondary"
                 onClick={() => onFlipSelected("x")}
               >
-                <FlipHorizontal2 size={14} /> Flip H
+                <FlipHorizontal2 size={14} /> {t("editor.inspector.flipH")}
               </button>
               <button
                 type="button"
                 className="ed-btn ed-btn-secondary"
                 onClick={() => onFlipSelected("y")}
               >
-                <FlipVertical2 size={14} /> Flip V
+                <FlipVertical2 size={14} /> {t("editor.inspector.flipV")}
               </button>
             </div>
             <button
@@ -362,26 +373,26 @@ export function SlotsAndInspectorPanel({
               className="ed-btn ed-btn-danger"
               onClick={() => onDeleteLayer(selectedLayers.map((l) => l.id))}
             >
-              Hapus Pilihan ({selectedLayers.length})
+              {t("editor.inspector.deleteSelection", { count: selectedLayers.length })}
             </button>
           </>
         ) : !selectedLayer ? (
           <div className="empty-state">
-            Pilih layer di kanvas atau panel Layers untuk mengubah propertinya.
+            {t("editor.inspector.emptySelect")}
           </div>
         ) : (
           <>
             <div className="inspector-summary">
               <strong>{selectedLayer.name}</strong>
               <span>
-                {selectedLayer.type.toUpperCase()} ·{" "}
+                {layerTypeLabel(t, selectedLayer.type)} ·{" "}
                 {Math.round(selectedLayer.width)} ×{" "}
                 {Math.round(selectedLayer.height)} px
               </span>
             </div>
 
             <label>
-              Nama
+              {t("editor.inspector.name")}
               <input
                 value={selectedLayer.name}
                 onChange={(event) =>
@@ -395,8 +406,12 @@ export function SlotsAndInspectorPanel({
                 (field) => (
                   <label key={field}>
                     {field === "rotation"
-                      ? "Rotasi (°)"
-                      : field[0].toUpperCase() + field.slice(1)}
+                      ? t("editor.inspector.rotation")
+                      : field === "width"
+                        ? t("editor.inspector.width")
+                        : field === "height"
+                          ? t("editor.inspector.height")
+                          : field.toUpperCase()}
                     <input
                       type="number"
                       value={Math.round(Number(selectedLayer[field]) || 0)}
@@ -410,7 +425,7 @@ export function SlotsAndInspectorPanel({
                 )
               )}
               <label>
-                Opasitas (%)
+                {t("editor.inspector.opacity")}
                 <input
                   type="number"
                   min="0"
@@ -439,7 +454,7 @@ export function SlotsAndInspectorPanel({
                 }}
               >
                 <span className="ed-mini-label" style={{ marginBottom: 0 }}>
-                  Putar
+                  {t("editor.inspector.rotate")}
                 </span>
                 <div
                   className="button-grid"
@@ -453,7 +468,7 @@ export function SlotsAndInspectorPanel({
                       const next = ((((raw + 180) % 360) + 360) % 360) - 180;
                       onUpdateLayer(selectedLayer.id, { rotation: next });
                     }}
-                    title="Putar 90° kiri"
+                    title={t("editor.inspector.rotateLeft")}
                   >
                     <RotateCcw size={14} />
                   </button>
@@ -465,7 +480,7 @@ export function SlotsAndInspectorPanel({
                       const next = ((((raw + 180) % 360) + 360) % 360) - 180;
                       onUpdateLayer(selectedLayer.id, { rotation: next });
                     }}
-                    title="Putar 90° kanan"
+                    title={t("editor.inspector.rotateRight")}
                   >
                     <RotateCw size={14} />
                   </button>
@@ -476,7 +491,7 @@ export function SlotsAndInspectorPanel({
                       onUpdateLayer(selectedLayer.id, { rotation: 0 })
                     }
                     disabled={Math.round(selectedLayer.rotation || 0) === 0}
-                    title="Reset rotasi 0°"
+                    title={t("editor.inspector.resetRotation")}
                   >
                     0°
                   </button>
@@ -501,7 +516,7 @@ export function SlotsAndInspectorPanel({
 
             <div className="form-grid">
               <label>
-                Blend Mode
+                {t("editor.inspector.blendMode")}
                 <select
                   value={selectedLayer.blendMode || "source-over"}
                   onChange={(e) =>
@@ -512,14 +527,14 @@ export function SlotsAndInspectorPanel({
                 >
                   {BLEND_MODES.map((m) => (
                     <option key={m.value} value={m.value}>
-                      {m.label}
+                      {t(`editor.blend.${m.value}`)}
                     </option>
                   ))}
                 </select>
               </label>
               <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 <span className="ed-mini-label" style={{ marginBottom: 0 }}>
-                  Flip
+                  {t("editor.inspector.flip")}
                 </span>
                 <div className="button-grid">
                   <button
@@ -530,7 +545,7 @@ export function SlotsAndInspectorPanel({
                         flipX: !selectedLayer.flipX,
                       })
                     }
-                    title="Flip Horizontal"
+                    title={t("editor.inspector.flipHorizontal")}
                   >
                     <FlipHorizontal2 size={14} />
                   </button>
@@ -542,7 +557,7 @@ export function SlotsAndInspectorPanel({
                         flipY: !selectedLayer.flipY,
                       })
                     }
-                    title="Flip Vertical"
+                    title={t("editor.inspector.flipVertical")}
                   >
                     <FlipVertical2 size={14} />
                   </button>
@@ -556,15 +571,14 @@ export function SlotsAndInspectorPanel({
                 className="ed-btn ed-btn-primary"
                 onClick={() => onUngroupSelected(selectedLayer.id)}
               >
-                <Ungroup size={14} /> Ungroup (
-                {selectedLayer.children?.length || 0} item)
+                <Ungroup size={14} /> {t("editor.inspector.ungroup", { count: selectedLayer.children?.length || 0 })}
               </button>
             )}
 
             {selectedLayer.type === "slot" && (
               <div className="form-grid">
                 <label>
-                  Radius
+                  {t("editor.inspector.radius")}
                   <input
                     type="number"
                     min="0"
@@ -578,15 +592,15 @@ export function SlotsAndInspectorPanel({
                   />
                 </label>
                 <label>
-                  Fit
+                  {t("editor.inspector.fit")}
                   <select
                     value={selectedLayer.fit || "cover"}
                     onChange={(e) =>
                       onUpdateLayer(selectedLayer.id, { fit: e.target.value })
                     }
                   >
-                    <option value="cover">Cover</option>
-                    <option value="contain">Contain</option>
+                    <option value="cover">{t("editor.inspector.cover")}</option>
+                    <option value="contain">{t("editor.inspector.contain")}</option>
                   </select>
                 </label>
               </div>
@@ -596,7 +610,7 @@ export function SlotsAndInspectorPanel({
               <>
                 <div className="form-grid">
                   <label>
-                    Fill Type
+                    {t("editor.inspector.fillType")}
                     <select
                       value={selectedLayer.fillType || "solid"}
                       onChange={(e) =>
@@ -605,13 +619,13 @@ export function SlotsAndInspectorPanel({
                         })
                       }
                     >
-                      <option value="solid">Solid</option>
-                      <option value="gradient">Linear Gradient</option>
+                      <option value="solid">{t("editor.inspector.solid")}</option>
+                      <option value="gradient">{t("editor.inspector.linearGradient")}</option>
                     </select>
                   </label>
                   {selectedLayer.fillType === "gradient" && (
                     <label>
-                      Angle (°)
+                      {t("editor.inspector.angle")}
                       <input
                         type="number"
                         step="15"
@@ -629,7 +643,7 @@ export function SlotsAndInspectorPanel({
                 {selectedLayer.fillType === "gradient" ? (
                   <div className="form-grid">
                     <label>
-                      Color 1
+                      {t("editor.inspector.color1")}
                       <div className="color-field-row">
                         <input
                           type="color"
@@ -652,7 +666,7 @@ export function SlotsAndInspectorPanel({
                       </div>
                     </label>
                     <label>
-                      Color 2
+                      {t("editor.inspector.color2")}
                       <div className="color-field-row">
                         <input
                           type="color"
@@ -677,7 +691,7 @@ export function SlotsAndInspectorPanel({
                   </div>
                 ) : (
                   <label>
-                    Fill
+                    {t("editor.inspector.fill")}
                     <div className="color-field-row">
                       <input
                         type="color"
@@ -691,7 +705,7 @@ export function SlotsAndInspectorPanel({
                       <input
                         type="text"
                         value={selectedLayer.fill || ""}
-                        placeholder="transparent"
+                        placeholder={t("editor.inspector.transparent")}
                         onChange={(e) =>
                           onUpdateLayer(selectedLayer.id, {
                             fill: e.target.value,
@@ -704,7 +718,7 @@ export function SlotsAndInspectorPanel({
 
                 <div className="form-grid">
                   <label>
-                    Stroke
+                    {t("editor.inspector.stroke")}
                     <div className="color-field-row">
                       <input
                         type="color"
@@ -719,7 +733,7 @@ export function SlotsAndInspectorPanel({
                       <input
                         type="text"
                         value={selectedLayer.stroke || ""}
-                        placeholder="none"
+                        placeholder={t("editor.inspector.none")}
                         onChange={(e) =>
                           onUpdateLayer(selectedLayer.id, {
                             stroke: e.target.value,
@@ -729,7 +743,7 @@ export function SlotsAndInspectorPanel({
                     </div>
                   </label>
                   <label>
-                    Stroke Width
+                    {t("editor.inspector.strokeWidth")}
                     <input
                       type="number"
                       min="0"
@@ -746,7 +760,7 @@ export function SlotsAndInspectorPanel({
 
                 {selectedLayer.type === "rect" && (
                   <label>
-                    Corner Radius
+                    {t("editor.inspector.cornerRadius")}
                     <input
                       type="number"
                       min="0"
@@ -764,7 +778,7 @@ export function SlotsAndInspectorPanel({
                 {selectedLayer.type === "star" && (
                   <div className="form-grid">
                     <label>
-                      Points
+                      {t("editor.inspector.points")}
                       <input
                         type="number"
                         min="3"
@@ -778,7 +792,7 @@ export function SlotsAndInspectorPanel({
                       />
                     </label>
                     <label>
-                      Inner Ratio
+                      {t("editor.inspector.innerRatio")}
                       <input
                         type="number"
                         min="0.1"
@@ -797,7 +811,7 @@ export function SlotsAndInspectorPanel({
 
                 {selectedLayer.type === "polygon" && (
                   <label>
-                    Sides
+                    {t("editor.inspector.sides")}
                     <input
                       type="number"
                       min="3"
@@ -818,7 +832,7 @@ export function SlotsAndInspectorPanel({
               selectedLayer.type === "arrow") && (
               <div className="form-grid">
                 <label>
-                  Stroke
+                  {t("editor.inspector.stroke")}
                   <div className="color-field-row">
                     <input
                       type="color"
@@ -841,7 +855,7 @@ export function SlotsAndInspectorPanel({
                   </div>
                 </label>
                 <label>
-                  Thickness
+                  {t("editor.inspector.thickness")}
                   <input
                     type="number"
                     min="1"
@@ -864,7 +878,7 @@ export function SlotsAndInspectorPanel({
             {selectedLayer.type === "text" && (
               <>
                 <label>
-                  Text
+                  {t("editor.inspector.text")}
                   <textarea
                     rows={2}
                     value={selectedLayer.text || ""}
@@ -875,7 +889,7 @@ export function SlotsAndInspectorPanel({
                 </label>
                 <div className="form-grid">
                   <label>
-                    Font
+                    {t("editor.inspector.font")}
                     <select
                       value={selectedLayer.fontFamily || "Inter"}
                       onChange={(e) => {
@@ -893,7 +907,7 @@ export function SlotsAndInspectorPanel({
                     </select>
                   </label>
                   <label>
-                    Size
+                    {t("editor.inspector.size")}
                     <input
                       type="number"
                       min="8"
@@ -907,7 +921,7 @@ export function SlotsAndInspectorPanel({
                     />
                   </label>
                   <label>
-                    Weight
+                    {t("editor.inspector.weight")}
                     <select
                       value={String(selectedLayer.fontWeight || "700")}
                       onChange={(e) =>
@@ -916,14 +930,14 @@ export function SlotsAndInspectorPanel({
                         })
                       }
                     >
-                      <option value="400">Regular</option>
-                      <option value="600">Semibold</option>
-                      <option value="700">Bold</option>
-                      <option value="800">ExtraBold</option>
+                      <option value="400">{t("editor.inspector.weightRegular")}</option>
+                      <option value="600">{t("editor.inspector.weightSemibold")}</option>
+                      <option value="700">{t("editor.inspector.weightBold")}</option>
+                      <option value="800">{t("editor.inspector.weightExtraBold")}</option>
                     </select>
                   </label>
                   <label>
-                    Align
+                    {t("editor.inspector.textAlign")}
                     <select
                       value={selectedLayer.align || "center"}
                       onChange={(e) =>
@@ -932,13 +946,13 @@ export function SlotsAndInspectorPanel({
                         })
                       }
                     >
-                      <option value="left">Left</option>
-                      <option value="center">Center</option>
-                      <option value="right">Right</option>
+                      <option value="left">{t("editor.inspector.alignLeftOption")}</option>
+                      <option value="center">{t("editor.inspector.alignCenterOption")}</option>
+                      <option value="right">{t("editor.inspector.alignRightOption")}</option>
                     </select>
                   </label>
                   <label>
-                    Letter Spacing
+                    {t("editor.inspector.letterSpacing")}
                     <input
                       type="number"
                       step="1"
@@ -951,7 +965,7 @@ export function SlotsAndInspectorPanel({
                     />
                   </label>
                   <label>
-                    Line Height
+                    {t("editor.inspector.lineHeight")}
                     <input
                       type="number"
                       min="0.6"
@@ -968,7 +982,7 @@ export function SlotsAndInspectorPanel({
                 </div>
                 <div className="form-grid">
                   <label>
-                    Color
+                    {t("editor.inspector.color")}
                     <div className="color-field-row">
                       <input
                         type="color"
@@ -991,7 +1005,7 @@ export function SlotsAndInspectorPanel({
                     </div>
                   </label>
                   <label>
-                    Outline
+                    {t("editor.inspector.outline")}
                     <div className="color-field-row">
                       <input
                         type="color"
@@ -1028,23 +1042,23 @@ export function SlotsAndInspectorPanel({
                   onClick={() => onReplaceImageLayer(selectedLayer.id)}
                 >
                   <Upload size={14} />
-                  <span>Ganti Gambar</span>
+                  <span>{t("editor.inspector.replaceImage")}</span>
                 </button>
                 <div className="form-grid">
                   <label>
-                    Fit
+                    {t("editor.inspector.fit")}
                     <select
                       value={selectedLayer.fit || "contain"}
                       onChange={(e) =>
                         onUpdateLayer(selectedLayer.id, { fit: e.target.value })
                       }
                     >
-                      <option value="contain">Contain</option>
-                      <option value="cover">Cover</option>
+                      <option value="contain">{t("editor.inspector.contain")}</option>
+                      <option value="cover">{t("editor.inspector.cover")}</option>
                     </select>
                   </label>
                   <label>
-                    Radius
+                    {t("editor.inspector.radius")}
                     <input
                       type="number"
                       min="0"
@@ -1073,12 +1087,12 @@ export function SlotsAndInspectorPanel({
                       })
                     }
                   />
-                  <span>Drop Shadow</span>
+                  <span>{t("editor.inspector.dropShadow")}</span>
                 </label>
                 {selectedLayer.shadowEnabled && (
                   <div className="form-grid" style={{ marginTop: "8px" }}>
                     <label>
-                      Blur
+                      {t("editor.inspector.blur")}
                       <input
                         type="number"
                         min="0"
@@ -1092,7 +1106,7 @@ export function SlotsAndInspectorPanel({
                       />
                     </label>
                     <label>
-                      Color
+                      {t("editor.inspector.color")}
                       <input
                         type="color"
                         value={
@@ -1108,7 +1122,7 @@ export function SlotsAndInspectorPanel({
                       />
                     </label>
                     <label>
-                      Offset X
+                      {t("editor.inspector.offsetX")}
                       <input
                         type="number"
                         value={Number(selectedLayer.shadowOffsetX) || 0}
@@ -1120,7 +1134,7 @@ export function SlotsAndInspectorPanel({
                       />
                     </label>
                     <label>
-                      Offset Y
+                      {t("editor.inspector.offsetY")}
                       <input
                         type="number"
                         value={Number(selectedLayer.shadowOffsetY) ?? 6}
@@ -1137,12 +1151,12 @@ export function SlotsAndInspectorPanel({
             )}
 
             <div>
-              <span className="ed-mini-label">Sejajarkan ke Kanvas</span>
+              <span className="ed-mini-label">{t("editor.inspector.alignToCanvas")}</span>
               <div className="align-toolbar">
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Rata Kiri"
+                  title={t("editor.inspector.canvasAlignLeft")}
                   onClick={() => onUpdateLayer(selectedLayer.id, { x: 0 })}
                 >
                   <AlignLeft size={14} />
@@ -1150,7 +1164,7 @@ export function SlotsAndInspectorPanel({
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Tengah Horizontal"
+                  title={t("editor.inspector.canvasAlignCenterH")}
                   onClick={() =>
                     onUpdateLayer(selectedLayer.id, {
                       x: Math.round((template.width - selectedLayer.width) / 2),
@@ -1162,7 +1176,7 @@ export function SlotsAndInspectorPanel({
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Tengah Vertikal"
+                  title={t("editor.inspector.canvasAlignCenterV")}
                   onClick={() =>
                     onUpdateLayer(selectedLayer.id, {
                       y: Math.round(
@@ -1176,7 +1190,7 @@ export function SlotsAndInspectorPanel({
                 <button
                   type="button"
                   className="ed-btn ed-btn-secondary"
-                  title="Rata Kanan"
+                  title={t("editor.inspector.canvasAlignRight")}
                   onClick={() =>
                     onUpdateLayer(selectedLayer.id, {
                       x: template.width - selectedLayer.width,
@@ -1194,28 +1208,28 @@ export function SlotsAndInspectorPanel({
                 className="ed-btn ed-btn-secondary"
                 onClick={onDuplicateLayer}
               >
-                Duplicate
+                {t("editor.inspector.duplicate")}
               </button>
               <button
                 type="button"
                 className="ed-btn ed-btn-secondary"
                 onClick={() => onMoveLayer(1)}
               >
-                Bring Forward
+                {t("editor.inspector.bringForward")}
               </button>
               <button
                 type="button"
                 className="ed-btn ed-btn-secondary"
                 onClick={() => onMoveLayer(-1)}
               >
-                Send Backward
+                {t("editor.inspector.sendBackward")}
               </button>
               <button
                 type="button"
                 className="ed-btn ed-btn-danger"
                 onClick={() => onDeleteLayer(selectedLayer.id)}
               >
-                Hapus
+                {t("editor.inspector.delete")}
               </button>
             </div>
           </>

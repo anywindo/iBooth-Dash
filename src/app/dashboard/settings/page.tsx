@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { MerchantSettingsForm } from "@/components/dashboard/settings-forms";
 import {
@@ -11,12 +12,13 @@ export const dynamic = "force-dynamic";
 export default async function SettingsMerchantPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   return (
     <HigSettingsPane>
       <HigSettingsHeader
-        title="Merchant & Harga"
-        subtitle="Atur nama merchant, harga sesi standar, harga cetak ulang, dan batas waktu pembayaran QRIS."
+        title={t("pages.merchantTitle")}
+        subtitle={t("pages.merchantSubtitle")}
       />
 
       <MerchantSettingsForm

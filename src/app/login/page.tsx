@@ -10,20 +10,24 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Info,
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { showToast } from "@/components/ui/toast";
+import { useI18n } from "@/components/i18n-provider";
 import { LEGAL_DOCUMENTS, LEGAL_VERSION } from "@/lib/legal";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
@@ -100,16 +104,14 @@ export default function LoginPage() {
     setStatusMessage(null);
 
     if (mode === "register" && (!ageConfirmed || !legalAccepted)) {
-      const msg =
-        "Centang konfirmasi usia dan persetujuan dokumen hukum sebelum mendaftar.";
+      const msg = t("login.needLegal");
       setStatusMessage({ type: "error", text: msg });
       showToast(msg, "error");
       return;
     }
 
     if (turnstileSiteKey && !captchaToken) {
-      const msg =
-        "Silakan selesaikan verifikasi keamanan (Turnstile) terlebih dahulu.";
+      const msg = t("login.needCaptcha");
       setStatusMessage({ type: "error", text: msg });
       showToast(msg, "error");
       return;
@@ -132,8 +134,7 @@ export default function LoginPage() {
         if (resetErr) throw resetErr;
 
         resetCaptcha();
-        const resetMsg =
-          "Link reset password telah dikirim ke email Anda. Silakan cek kotak masuk atau folder spam.";
+        const resetMsg = t("login.resetSent");
         setStatusMessage({ type: "success", text: resetMsg });
         showToast(resetMsg, "success");
         return;
@@ -160,8 +161,7 @@ export default function LoginPage() {
 
         if (!data.session) {
           resetCaptcha();
-          const confirmMsg =
-            "Akun berhasil dibuat. Silakan cek email Anda untuk konfirmasi sebelum masuk.";
+          const confirmMsg = t("login.registerConfirm");
           setStatusMessage({ type: "success", text: confirmMsg });
           showToast(confirmMsg, "success");
           setMode("login");
@@ -192,7 +192,7 @@ export default function LoginPage() {
         const payload = (await onboardingRes.json().catch(() => ({}))) as {
           error?: string;
         };
-        throw new Error(payload.error || "Gagal menyiapkan akun tenant");
+        throw new Error(payload.error || t("login.onboardingFailed"));
       }
 
       try {
@@ -212,7 +212,7 @@ export default function LoginPage() {
       router.refresh();
     } catch (err) {
       resetCaptcha();
-      const msg = err instanceof Error ? err.message : "Autentikasi gagal";
+      const msg = err instanceof Error ? err.message : t("login.authFailed");
       setStatusMessage({ type: "error", text: msg });
       showToast(msg, "error");
     } finally {
@@ -243,17 +243,17 @@ export default function LoginPage() {
 
   const pageHeading =
     mode === "login"
-      ? "Masuk ke iBooth Dash"
+      ? t("login.headingLogin")
       : mode === "register"
-        ? "Daftar akun tenant"
-        : "Reset password";
+        ? t("login.headingRegister")
+        : t("login.headingForgot");
 
   const pageSubtitle =
     mode === "login"
-      ? "Pantau mesin photobooth, harga sesi, dan transaksi."
+      ? t("login.subtitleLogin")
       : mode === "register"
-        ? "Buat akun pemilik untuk langsung menyiapkan tenant pertama."
-        : "Masukkan email terdaftar untuk menerima link atur ulang password.";
+        ? t("login.subtitleRegister")
+        : t("login.subtitleForgot");
 
   return (
     <main className="min-h-dvh bg-background">
@@ -280,9 +280,12 @@ export default function LoginPage() {
 
             <div className="relative z-10 my-auto py-8">
               <h2 className="max-w-[15ch] text-[38px] font-extrabold leading-[1.06] tracking-[-0.03em] text-white xl:text-[42px]">
-                Satu{" "}
-                <span className="font-light italic">dashboard</span> untuk semua
-                mesin <span className="font-light">iBooth</span>.
+                {t("login.brandHeadlineLead")}{" "}
+                <span className="font-light italic">
+                  {t("login.brandHeadlineDashboard")}
+                </span>{" "}
+                {t("login.brandHeadlineMid")}{" "}
+                <span className="font-light">{t("login.brandHeadlineBrand")}</span>.
               </h2>
             </div>
           </div>
@@ -291,7 +294,8 @@ export default function LoginPage() {
         {/* Auth Workspace (Mobile Header + Sheet / Desktop Centered Form) */}
         <section className="relative flex flex-col bg-background">
           {/* Desktop Theme Toggle */}
-          <div className="absolute right-6 top-6 hidden lg:block">
+          <div className="absolute right-6 top-6 hidden items-center gap-1 lg:flex">
+            <LanguageToggle />
             <ThemeToggle />
           </div>
 
@@ -324,7 +328,10 @@ export default function LoginPage() {
                   className="h-[22px] w-auto"
                 />
               </div>
-              <ThemeToggle className="h-9 w-9 rounded-full bg-white/10 text-white backdrop-blur-sm hover:bg-white/20" />
+              <div className="flex items-center gap-1">
+                <LanguageToggle className="h-9 text-white hover:bg-white/10" />
+                <ThemeToggle className="h-9 w-9 rounded-full bg-white/10 text-white backdrop-blur-sm hover:bg-white/20" />
+              </div>
             </div>
 
             <div className="relative z-10 mt-4">
@@ -359,12 +366,12 @@ export default function LoginPage() {
                     className="touch-target mb-5 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Kembali ke halaman masuk</span>
+                    <span>{t("login.backToLogin")}</span>
                   </button>
                 ) : (
                   <div
                     role="tablist"
-                    aria-label="Pilih mode autentikasi"
+                    aria-label={t("login.tabList")}
                     className="mb-5 grid grid-cols-2 rounded-[12px] bg-secondary p-1"
                   >
                     <button
@@ -379,7 +386,7 @@ export default function LoginPage() {
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      Masuk
+                      {t("login.tabLogin")}
                     </button>
                     <button
                       type="button"
@@ -393,8 +400,23 @@ export default function LoginPage() {
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      Daftar Tenant
+                      {t("login.tabRegister")}
                     </button>
+                  </div>
+                )}
+
+                {mode === "login" && (
+                  <div
+                    role="note"
+                    className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-primary/20 bg-primary/10 px-3 py-2.5"
+                  >
+                    <Info
+                      className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                    <p className="text-[13px] leading-snug text-foreground">
+                      {t("login.iboothAccountNotice")}
+                    </p>
                   </div>
                 )}
 
@@ -429,12 +451,12 @@ export default function LoginPage() {
                   {mode === "register" && (
                     <div className="space-y-1.5">
                       <Label htmlFor="businessName">
-                        Nama Usaha / Merchant
+                        {t("login.businessName")}
                       </Label>
                       <Input
                         id="businessName"
                         autoComplete="organization"
-                        placeholder="Contoh: Studio Snap Jakarta"
+                        placeholder={t("login.businessNamePlaceholder")}
                         value={businessName}
                         onChange={(e) => setBusinessName(e.target.value)}
                         className="h-11 rounded-[10px] text-base sm:text-sm"
@@ -443,7 +465,7 @@ export default function LoginPage() {
                   )}
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="email">Email</Label>
+                    <Label htmlFor="email">{t("common.email")}</Label>
                     <Input
                       id="email"
                       type="email"
@@ -453,7 +475,7 @@ export default function LoginPage() {
                       autoCapitalize="none"
                       autoCorrect="off"
                       spellCheck={false}
-                      placeholder="owner@studio.com"
+                      placeholder={t("login.emailPlaceholder")}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="h-11 rounded-[10px] text-base sm:text-sm"
@@ -463,14 +485,14 @@ export default function LoginPage() {
                   {mode !== "forgot" && (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <Label htmlFor="password">Password</Label>
+                        <Label htmlFor="password">{t("common.password")}</Label>
                         {mode === "login" && (
                           <button
                             type="button"
                             className="touch-target text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             onClick={() => switchMode("forgot")}
                           >
-                            Lupa password?
+                            {t("login.forgotPassword")}
                           </button>
                         )}
                       </div>
@@ -488,7 +510,7 @@ export default function LoginPage() {
                           aria-describedby={
                             mode === "register" ? "password-hint" : undefined
                           }
-                          placeholder="Minimal 6 karakter"
+                          placeholder={t("login.passwordPlaceholder")}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           className="h-11 rounded-[10px] pr-11 text-base sm:text-sm"
@@ -498,8 +520,8 @@ export default function LoginPage() {
                           onClick={() => setShowPassword((prev) => !prev)}
                           aria-label={
                             showPassword
-                              ? "Sembunyikan password"
-                              : "Tampilkan password"
+                              ? t("login.hidePassword")
+                              : t("login.showPassword")
                           }
                           aria-pressed={showPassword}
                           className="touch-target absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -516,7 +538,7 @@ export default function LoginPage() {
                           id="password-hint"
                           className="text-xs text-muted-foreground"
                         >
-                          Minimal 6 karakter.
+                          {t("login.passwordHint")}
                         </p>
                       )}
                     </div>
@@ -530,7 +552,7 @@ export default function LoginPage() {
                         onChange={(e) => setRememberMe(e.target.checked)}
                         className="h-4 w-4 rounded border-input accent-[#6000ff]"
                       />
-                      <span>Ingat email saya (Remember me)</span>
+                      <span>{t("login.rememberEmail")}</span>
                     </label>
                   )}
 
@@ -543,10 +565,7 @@ export default function LoginPage() {
                           onChange={(e) => setAgeConfirmed(e.target.checked)}
                           className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-[#6000ff]"
                         />
-                        <span>
-                          Saya berusia minimal 18 tahun dan berwenang mewakili
-                          usaha ini.
-                        </span>
+                        <span>{t("login.ageConfirm")}</span>
                       </label>
                       <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground">
                         <input
@@ -556,13 +575,13 @@ export default function LoginPage() {
                           className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-[#6000ff]"
                         />
                         <span>
-                          Saya telah membaca dan menyetujui{" "}
+                          {t("login.legalAgreePrefix")}{" "}
                           {LEGAL_DOCUMENTS.map((doc, index) => (
                             <span key={doc.slug}>
                               {index > 0
                                 ? index === LEGAL_DOCUMENTS.length - 1
-                                  ? ", dan "
-                                  : ", "
+                                  ? t("login.legalAgreeLast")
+                                  : t("login.legalAgreeJoin")
                                 : ""}
                               <Link
                                 href={doc.href}
@@ -570,7 +589,7 @@ export default function LoginPage() {
                                 rel="noreferrer"
                                 className="font-semibold text-primary underline-offset-4 hover:underline"
                               >
-                                {doc.title}
+                                {t(`legal.docs.${doc.slug}.title`)}
                               </Link>
                             </span>
                           ))}
@@ -596,7 +615,7 @@ export default function LoginPage() {
                         onError={(code) => {
                           setCaptchaToken(null);
                           setTurnstileFailed(true);
-                          const msg = `Turnstile gagal dimuat (kode: ${code}). Pastikan domain ini (mis. localhost) terdaftar di Allowed Hostnames Cloudflare Turnstile.`;
+                          const msg = t("login.turnstileFailed", { code });
                           setStatusMessage({ type: "error", text: msg });
                           showToast(msg, "error");
                         }}
@@ -612,7 +631,7 @@ export default function LoginPage() {
                           onClick={resetCaptcha}
                           className="text-xs font-medium text-primary underline-offset-4 hover:underline"
                         >
-                          Muat ulang verifikasi
+                          {t("login.reloadCaptcha")}
                         </button>
                       )}
                     </div>
@@ -628,12 +647,12 @@ export default function LoginPage() {
                     }
                   >
                     {loading
-                      ? "Memproses..."
+                      ? t("common.processing")
                       : mode === "login"
-                        ? "Masuk ke Dashboard"
+                        ? t("login.submitLogin")
                         : mode === "register"
-                          ? "Daftar & Buat Tenant"
-                          : "Kirim Link Reset Password"}
+                          ? t("login.submitRegister")
+                          : t("login.submitForgot")}
                   </Button>
                 </form>
 
@@ -684,19 +703,19 @@ export default function LoginPage() {
 
               <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
                 <Link href="/legal" className="font-semibold text-primary underline-offset-4 hover:underline">
-                  Dokumen hukum
+                  {t("common.legalDocs")}
                 </Link>
                 {" · "}
                 <Link href="/legal/terms" className="underline-offset-4 hover:underline">
-                  Syarat
+                  {t("common.termsShort")}
                 </Link>
                 {" · "}
                 <Link href="/legal/privacy" className="underline-offset-4 hover:underline">
-                  Privasi
+                  {t("common.privacyShort")}
                 </Link>
                 {" · "}
                 <Link href="/legal/cookies" className="underline-offset-4 hover:underline">
-                  Cookie
+                  {t("common.cookiesShort")}
                 </Link>
               </p>
             </div>

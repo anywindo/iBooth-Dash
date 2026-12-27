@@ -11,44 +11,46 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { useT } from "@/components/i18n-provider";
 import { cn } from "@/lib/utils";
 
 const SETTINGS_TABS: Array<{
   href: string;
-  label: string;
+  labelKey: string;
   icon: LucideIcon;
   exact?: boolean;
 }> = [
   {
     href: "/dashboard/settings",
-    label: "Merchant & Harga",
+    labelKey: "nav.items.merchant",
     icon: Store,
     exact: true,
   },
   {
     href: "/dashboard/settings/payment",
-    label: "Pembayaran",
+    labelKey: "nav.items.payment",
     icon: CreditCard,
   },
   {
     href: "/dashboard/settings/vouchers",
-    label: "Promo & Voucher",
+    labelKey: "nav.items.vouchers",
     icon: TicketPercent,
   },
   {
     href: "/dashboard/settings/alerts",
-    label: "Notifikasi & Alert",
+    labelKey: "nav.items.alerts",
     icon: Bell,
   },
   {
     href: "/dashboard/settings/team",
-    label: "Tim & Akses",
+    labelKey: "nav.items.team",
     icon: Users,
   },
 ];
 
 export function SettingsMobileTabs() {
   const pathname = usePathname();
+  const t = useT();
   const activeTabRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
@@ -61,7 +63,7 @@ export function SettingsMobileTabs() {
 
   return (
     <nav
-      aria-label="Submenu Pengaturan"
+      aria-label={t("nav.settingsSubmenu")}
       className="no-scrollbar -mx-4 mb-5 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 md:hidden"
     >
       {SETTINGS_TABS.map((tab) => {
@@ -84,7 +86,7 @@ export function SettingsMobileTabs() {
             )}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{tab.label}</span>
+            <span>{t(tab.labelKey)}</span>
           </Link>
         );
       })}

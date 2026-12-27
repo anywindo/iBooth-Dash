@@ -29,6 +29,7 @@ import type {
   TemplateSyncMode,
   TenantTemplate,
 } from "@/types/database";
+import { useT } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -58,6 +59,7 @@ function TemplateCardPreview({
   frameImageUrl: string | null;
   slots: TemplateSlot[];
 }) {
+  const t = useT();
   const safeW = Math.max(100, width || 602);
   const safeH = Math.max(100, height || 1795);
 
@@ -89,7 +91,7 @@ function TemplateCardPreview({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={frameImageUrl}
-            alt="Frame preview"
+            alt={t("templates.framePreviewAlt")}
             className="relative z-10 h-full w-full object-contain"
           />
         )}
@@ -111,6 +113,7 @@ export function TemplatesManager({
   devices: KioskDevice[];
   cloudinaryConfigured: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [tab, setTab] = useState<TabMode>(initialTab);
   const [localTemplates, setLocalTemplates] = useState<TenantTemplate[]>(
@@ -158,26 +161,26 @@ export function TemplatesManager({
 
   const filteredLocal = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return localTemplates.filter((t) => {
-      if (presetFilter !== "all" && t.preset_id !== presetFilter) return false;
+    return localTemplates.filter((tpl) => {
+      if (presetFilter !== "all" && tpl.preset_id !== presetFilter) return false;
       if (!q) return true;
       return (
-        t.name.toLowerCase().includes(q) ||
-        t.theme.toLowerCase().includes(q) ||
-        t.tags.some((tag) => tag.toLowerCase().includes(q))
+        tpl.name.toLowerCase().includes(q) ||
+        tpl.theme.toLowerCase().includes(q) ||
+        tpl.tags.some((tag) => tag.toLowerCase().includes(q))
       );
     });
   }, [localTemplates, search, presetFilter]);
 
   const filteredCloud = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return cloudTemplates.filter((t) => {
-      if (presetFilter !== "all" && t.preset_id !== presetFilter) return false;
+    return cloudTemplates.filter((tpl) => {
+      if (presetFilter !== "all" && tpl.preset_id !== presetFilter) return false;
       if (!q) return true;
       return (
-        t.name.toLowerCase().includes(q) ||
-        (t.theme || "").toLowerCase().includes(q) ||
-        (t.tags || []).some((tag) => tag.toLowerCase().includes(q))
+        tpl.name.toLowerCase().includes(q) ||
+        (tpl.theme || "").toLowerCase().includes(q) ||
+        (tpl.tags || []).some((tag) => tag.toLowerCase().includes(q))
       );
     });
   }, [cloudTemplates, search, presetFilter]);
@@ -200,10 +203,10 @@ export function TemplatesManager({
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(data.error || "Gagal mengirim perintah sinkronisasi.");
+        throw new Error(data.error || t("templates.syncFailed"));
       }
       showToast(
-        `Sinkronisasi dua arah dikirim ke ${data.syncedDevices ?? 0} perangkat kiosk.`,
+        t("templates.syncSent", { count: data.syncedDevices ?? 0 }),
         "success"
       );
       router.refresh();
@@ -234,7 +237,7 @@ export function TemplatesManager({
       );
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal menyinkronkan template.",
+        err instanceof Error ? err.message : t("templates.syncError"),
         "error"
       );
     } finally {
@@ -271,16 +274,16 @@ export function TemplatesManager({
         error?: string;
       };
       if (!res.ok || !data.template) {
-        throw new Error(data.error || "Gagal menyimpan target kiosk.");
+        throw new Error(data.error || t("templates.saveTargetFailed"));
       }
       setLocalTemplates((prev) =>
         prev.map((item) => (item.id === data.template!.id ? data.template! : item))
       );
       setTargetModalTpl(null);
-      showToast("Pengaturan target kiosk diperbarui.", "success");
+      showToast(t("templates.targetUpdated"), "success");
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal menyimpan pengaturan.",
+        err instanceof Error ? err.message : t("templates.saveSettingsFailed"),
         "error"
       );
     } finally {
@@ -295,7 +298,7 @@ export function TemplatesManager({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: `${tpl.name} (Salinan)`,
+          name: `${tpl.name} (${t("templates.copySuffix")})`,
           description: tpl.description,
           preset_id: tpl.preset_id,
           dpi: tpl.dpi,
@@ -319,13 +322,13 @@ export function TemplatesManager({
         error?: string;
       };
       if (!res.ok || !data.template) {
-        throw new Error(data.error || "Gagal menduplikasi template.");
+        throw new Error(data.error || t("templates.duplicateFailed"));
       }
       setLocalTemplates((prev) => [data.template!, ...prev]);
-      showToast("Template lokal berhasil diduplikasi.", "success");
+      showToast(t("templates.duplicateSuccess"), "success");
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal menduplikasi template.",
+        err instanceof Error ? err.message : t("templates.duplicateFailed"),
         "error"
       );
     } finally {
@@ -345,13 +348,13 @@ export function TemplatesManager({
         error?: string;
       };
       if (!res.ok || !data.template) {
-        throw new Error(data.error || "Gagal mempublikasikan ke cloud.");
+        throw new Error(data.error || t("templates.publishFailed"));
       }
       setCloudTemplates((prev) => [data.template!, ...prev]);
-      showToast("Template dipublikasikan ke Cloud!", "success");
+      showToast(t("templates.publishSuccess"), "success");
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal mempublikasikan ke cloud.",
+        err instanceof Error ? err.message : t("templates.publishFailed"),
         "error"
       );
     } finally {
@@ -371,14 +374,14 @@ export function TemplatesManager({
         error?: string;
       };
       if (!res.ok || !data.template) {
-        throw new Error(data.error || "Gagal menyalin ke lokal.");
+        throw new Error(data.error || t("templates.copyLocalFailed"));
       }
       setLocalTemplates((prev) => [data.template!, ...prev]);
       setTab("local");
-      showToast("Template disalin ke Template Lokal / Kiosk.", "success");
+      showToast(t("templates.copyLocalSuccess"), "success");
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal menyalin ke lokal.",
+        err instanceof Error ? err.message : t("templates.copyLocalFailed"),
         "error"
       );
     } finally {
@@ -397,18 +400,18 @@ export function TemplatesManager({
       const res = await fetch(endpoint, { method: "DELETE" });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(data.error || "Gagal menghapus template.");
+        throw new Error(data.error || t("templates.deleteFailed"));
       }
       if (deleteTarget.scope === "local") {
-        setLocalTemplates((prev) => prev.filter((t) => t.id !== deleteTarget.id));
+        setLocalTemplates((prev) => prev.filter((tpl) => tpl.id !== deleteTarget.id));
       } else {
-        setCloudTemplates((prev) => prev.filter((t) => t.id !== deleteTarget.id));
+        setCloudTemplates((prev) => prev.filter((tpl) => tpl.id !== deleteTarget.id));
       }
       setDeleteTarget(null);
-      showToast("Template dihapus.", "success");
+      showToast(t("templates.deleteSuccess"), "success");
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal menghapus template.",
+        err instanceof Error ? err.message : t("templates.deleteFailed"),
         "error"
       );
     } finally {
@@ -422,10 +425,14 @@ export function TemplatesManager({
         <div className="alert alert-warn">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
-            Variabel lingkungan <code>CLOUDINARY_CLOUD_NAME</code> dan{" "}
-            <code>CLOUDINARY_UPLOAD_PRESET</code> belum dikonfigurasi di{" "}
-            <code>.env.local</code>. Unggah gambar frame akan gagal hingga
-            variabel Cloudinary disalin dari <code>ibooth_revamp</code>.
+            {t("templates.cloudinaryBefore")}{" "}
+            <code>CLOUDINARY_CLOUD_NAME</code> {t("templates.cloudinaryAnd")}{" "}
+            <code>CLOUDINARY_UPLOAD_PRESET</code>{" "}
+            {t("templates.cloudinaryMid")}{" "}
+            <code>.env.local</code>
+            {t("templates.cloudinaryAfter")}{" "}
+            <code>ibooth_revamp</code>
+            {t("templates.cloudinaryEnd")}
           </span>
         </div>
       )}
@@ -438,22 +445,22 @@ export function TemplatesManager({
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, tema, atau tag..."
+                placeholder={t("templates.searchPlaceholder")}
                 className="pl-9"
               />
             </div>
 
             <div className="relative sm:w-56">
               <select
-                aria-label="Filter ukuran template"
+                aria-label={t("templates.filterAria")}
                 value={presetFilter}
                 onChange={(e) => setPresetFilter(e.target.value)}
                 className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="all">Semua Ukuran</option>
+                <option value="all">{t("templates.allSizes")}</option>
                 {CANVAS_PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {t(p.nameKey)}
                   </option>
                 ))}
               </select>
@@ -471,14 +478,14 @@ export function TemplatesManager({
                 onClick={() => setTab("local")}
                 className={`touch-filter-pill ${tab === "local" ? "is-active" : ""}`}
               >
-                Lokal / Kiosk ({localTemplates.length})
+                {t("templates.tabLocal", { count: localTemplates.length })}
               </button>
               <button
                 type="button"
                 onClick={() => setTab("cloud")}
                 className={`touch-filter-pill ${tab === "cloud" ? "is-active" : ""}`}
               >
-                Cloud Publik ({cloudTemplates.length})
+                {t("templates.tabCloud", { count: cloudTemplates.length })}
               </button>
             </div>
 
@@ -495,7 +502,7 @@ export function TemplatesManager({
                   <RefreshCw
                     className={`h-4 w-4 ${syncingAll ? "animate-spin" : ""}`}
                   />
-                  {syncingAll ? "Menyinkronkan..." : "Sinkronkan Dua Arah"}
+                  {syncingAll ? t("templates.syncing") : t("templates.syncBothWays")}
                 </Button>
               )}
               <Button
@@ -506,8 +513,8 @@ export function TemplatesManager({
                 <Link href={`/dashboard/templates/editor?scope=${tab}&new=1`}>
                   <Plus className="h-4 w-4" />
                   {tab === "local"
-                    ? "Buat Template Lokal"
-                    : "Buat Template Cloud"}
+                    ? t("templates.createLocal")
+                    : t("templates.createCloud")}
                 </Link>
               </Button>
             </div>
@@ -525,11 +532,10 @@ export function TemplatesManager({
                   <MonitorSmartphone className="h-4 w-4 text-primary" />
                   <div>
                     <p className="text-sm font-bold text-foreground">
-                      Status Sinkronisasi Kiosk ({devices.length} perangkat)
+                      {t("templates.syncStatus", { count: devices.length })}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Template lokal disimpan privat untuk tenant ini dan
-                      di-cache offline di mesin kiosk.
+                      {t("templates.syncStatusDesc")}
                     </p>
                   </div>
                 </div>
@@ -542,7 +548,7 @@ export function TemplatesManager({
                     const reportedLocal =
                       device.hardware_config?.localTemplates ?? [];
                     const managedCount = reportedLocal.filter(
-                      (t) => t.managedByDash
+                      (tpl) => tpl.managedByDash
                     ).length;
 
                     return (
@@ -562,7 +568,10 @@ export function TemplatesManager({
                             </span>
                           </div>
                           <p className="text-[11px] text-muted-foreground">
-                            {reportedLocal.length} lokal · {managedCount} tersinkron Dash
+                            {t("templates.deviceCounts", {
+                              local: reportedLocal.length,
+                              managed: managedCount,
+                            })}
                           </p>
                         </div>
                         <Button
@@ -591,17 +600,16 @@ export function TemplatesManager({
                 <HardDrive className="h-10 w-10 text-muted-foreground/50" />
                 <div>
                   <p className="text-base font-bold text-foreground">
-                    Belum ada Template Lokal / Kiosk
+                    {t("templates.emptyLocalTitle")}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Buat template privat untuk event atau studio Anda, lalu
-                    sinkronkan ke perangkat kiosk.
+                    {t("templates.emptyLocalDesc")}
                   </p>
                 </div>
                 <Button asChild size="sm" className="h-10 rounded-[10px] px-4">
                   <Link href="/dashboard/templates/editor?scope=local&new=1">
                     <Plus className="h-4 w-4" />
-                    Buat Template Lokal
+                    {t("templates.createLocal")}
                   </Link>
                 </Button>
               </CardContent>
@@ -611,12 +619,14 @@ export function TemplatesManager({
               {filteredLocal.map((tpl) => {
                 const preset = getCanvasPreset(tpl.preset_id);
                 const syncLabel = !tpl.is_active
-                  ? "Nonaktif"
+                  ? t("templates.inactive")
                   : tpl.sync_mode === "all"
-                    ? "Semua Kiosk"
+                    ? t("templates.allKiosks")
                     : tpl.sync_mode === "selected"
-                      ? `${tpl.target_device_ids.length} Kiosk`
-                      : "Draft";
+                      ? t("templates.selectedKiosks", {
+                          count: tpl.target_device_ids.length,
+                        })
+                      : t("templates.draft");
 
                 return (
                   <Card key={tpl.id} className="overflow-hidden">
@@ -645,8 +655,11 @@ export function TemplatesManager({
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {preset.name} · {tpl.slots?.length || 0} slot ·{" "}
-                          {tpl.theme}
+                          {t("templates.slotTheme", {
+                            preset: t(preset.nameKey),
+                            slots: tpl.slots?.length || 0,
+                            theme: tpl.theme,
+                          })}
                         </p>
                       </div>
 
@@ -658,13 +671,13 @@ export function TemplatesManager({
                             )}`}
                           >
                             <Pencil className="h-3.5 w-3.5" />
-                            Edit
+                            {t("templates.edit")}
                           </Link>
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
-                          title="Atur Target Kiosk"
+                          title={t("templates.targetTitleAttr")}
                           onClick={() => openTargetModal(tpl)}
                         >
                           <Settings2 className="h-3.5 w-3.5" />
@@ -672,7 +685,7 @@ export function TemplatesManager({
                         <Button
                           size="sm"
                           variant="outline"
-                          title="Duplikat"
+                          title={t("templates.duplicateTitle")}
                           disabled={busyId === tpl.id}
                           onClick={() => void handleDuplicateLocal(tpl)}
                         >
@@ -681,7 +694,7 @@ export function TemplatesManager({
                         <Button
                           size="sm"
                           variant="outline"
-                          title="Publikasikan ke Cloud"
+                          title={t("templates.publishTitle")}
                           disabled={busyId === tpl.id}
                           onClick={() => void handlePublishToCloud(tpl)}
                         >
@@ -690,7 +703,7 @@ export function TemplatesManager({
                         <Button
                           size="sm"
                           variant="outline"
-                          title="Hapus Template"
+                          title={t("templates.deleteTitle")}
                           className="text-destructive hover:text-destructive"
                           onClick={() =>
                             setDeleteTarget({
@@ -715,10 +728,9 @@ export function TemplatesManager({
           <div className="alert alert-ok">
             <Globe className="h-4 w-4 shrink-0" />
             <span>
-              Template Cloud terhubung langsung ke akun Supabase Anda dan
-              tampil di katalog publik iBooth. Gunakan{" "}
-              <strong>Salin ke Lokal</strong> jika ingin menjadikannya privat
-              untuk kiosk Anda.
+              {t("templates.cloudInfoBefore")}{" "}
+              <strong>{t("templates.copyToLocal")}</strong>{" "}
+              {t("templates.cloudInfoAfter")}
             </span>
           </div>
 
@@ -728,17 +740,16 @@ export function TemplatesManager({
                 <Cloud className="h-10 w-10 text-muted-foreground/50" />
                 <div>
                   <p className="text-base font-bold text-foreground">
-                    Belum ada Template Cloud di akun ini
+                    {t("templates.emptyCloudTitle")}
                   </p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Template yang Anda buat di editor cloud iBooth akan muncul
-                    di sini secara otomatis.
+                    {t("templates.emptyCloudDesc")}
                   </p>
                 </div>
                 <Button asChild size="sm" className="h-10 rounded-[10px] px-4">
                   <Link href="/dashboard/templates/editor?scope=cloud&new=1">
                     <Plus className="h-4 w-4" />
-                    Buat Template Cloud
+                    {t("templates.createCloud")}
                   </Link>
                 </Button>
               </CardContent>
@@ -763,13 +774,16 @@ export function TemplatesManager({
                             {tpl.name}
                           </h3>
                           <Badge variant="secondary">
-                            {tpl.theme || "General"}
+                            {tpl.theme || t("templates.generalTheme")}
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {preset.name} · {tpl.slots?.length || 0} slot
+                          {t("templates.slotOnly", {
+                            preset: t(preset.nameKey),
+                            slots: tpl.slots?.length || 0,
+                          })}
                           {typeof tpl.usage_count === "number"
-                            ? ` · ${tpl.usage_count} dipakai`
+                            ? ` · ${t("templates.usageCount", { count: tpl.usage_count })}`
                             : ""}
                         </p>
                       </div>
@@ -782,7 +796,7 @@ export function TemplatesManager({
                             )}`}
                           >
                             <Pencil className="h-3.5 w-3.5" />
-                            Edit
+                            {t("templates.edit")}
                           </Link>
                         </Button>
                         <Button
@@ -792,12 +806,12 @@ export function TemplatesManager({
                           onClick={() => void handleCopyToLocal(tpl)}
                         >
                           <LayoutTemplate className="h-3.5 w-3.5" />
-                          <span>Salin ke Lokal</span>
+                          <span>{t("templates.copyToLocal")}</span>
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
-                          title="Hapus Template Cloud"
+                          title={t("templates.deleteCloudTitle")}
                           className="text-destructive hover:text-destructive"
                           onClick={() =>
                             setDeleteTarget({
@@ -828,10 +842,11 @@ export function TemplatesManager({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Target Sinkronisasi Kiosk</DialogTitle>
+            <DialogTitle>{t("templates.targetDialogTitle")}</DialogTitle>
             <DialogDescription>
-              Atur perangkat mana yang akan menerima template{" "}
-              <strong>{targetModalTpl?.name}</strong> saat sinkronisasi.
+              {t("templates.targetDescBefore")}{" "}
+              <strong>{targetModalTpl?.name}</strong>{" "}
+              {t("templates.targetDescAfter")}
             </DialogDescription>
           </DialogHeader>
 
@@ -842,12 +857,12 @@ export function TemplatesManager({
                 checked={targetIsActive}
                 onChange={(e) => setTargetIsActive(e.target.checked)}
               />
-              <span>Template aktif di katalog kiosk</span>
+              <span>{t("templates.activeInCatalog")}</span>
             </label>
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-muted-foreground">
-                Mode Distribusi
+                {t("templates.distributionMode")}
               </label>
               <div className="relative">
                 <select
@@ -857,9 +872,9 @@ export function TemplatesManager({
                   }
                   className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="all">Semua Kiosk Tenant</option>
-                  <option value="selected">Kiosk Tertentu</option>
-                  <option value="none">Draft (Jangan Sinkronkan)</option>
+                  <option value="all">{t("templates.modeAll")}</option>
+                  <option value="selected">{t("templates.modeSelected")}</option>
+                  <option value="none">{t("templates.modeNone")}</option>
                 </select>
                 <ChevronDown
                   aria-hidden="true"
@@ -872,7 +887,7 @@ export function TemplatesManager({
               <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-border bg-secondary/40 p-3">
                 {devices.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    Belum ada perangkat kiosk terdaftar.
+                    {t("templates.noDevicesRegistered")}
                   </p>
                 ) : (
                   devices.map((d) => (
@@ -905,10 +920,10 @@ export function TemplatesManager({
               onClick={() => setTargetModalTpl(null)}
               disabled={savingTarget}
             >
-              Batal
+              {t("kioskShared.cancel")}
             </Button>
             <Button onClick={() => void handleSaveTarget()} disabled={savingTarget}>
-              {savingTarget ? "Menyimpan..." : "Simpan Target"}
+              {savingTarget ? t("templates.saving") : t("templates.saveTarget")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -923,12 +938,13 @@ export function TemplatesManager({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Hapus Template?</DialogTitle>
+            <DialogTitle>{t("templates.deleteDialogTitle")}</DialogTitle>
             <DialogDescription>
-              Template <strong>{deleteTarget?.name}</strong> akan dihapus permanen
+              {t("templates.deleteDescBefore")}{" "}
+              <strong>{deleteTarget?.name}</strong>{" "}
               {deleteTarget?.scope === "local"
-                ? " dari daftar template lokal tenant."
-                : " dari katalog Cloud iBooth."}
+                ? t("templates.deleteDescLocalAfter")
+                : t("templates.deleteDescCloudAfter")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -937,14 +953,14 @@ export function TemplatesManager({
               onClick={() => setDeleteTarget(null)}
               disabled={deleting}
             >
-              Batal
+              {t("kioskShared.cancel")}
             </Button>
             <Button
               variant="destructive"
               onClick={() => void handleConfirmDelete()}
               disabled={deleting}
             >
-              {deleting ? "Menghapus..." : "Hapus Permanen"}
+              {deleting ? t("templates.deleting") : t("templates.deletePermanent")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -464,9 +464,26 @@ export function detectFrameSlotsFromImageData(
   return boxes.sort((a, b) => b.score - a.score).slice(0, MAX_DETECTED_SLOTS);
 }
 
+export type FrameSlotTranslate = (
+  key: string,
+  vars?: Record<string, string | number>
+) => string;
+
+function frameSlotMessage(
+  t: FrameSlotTranslate | undefined,
+  key: string,
+  fallback: string,
+  vars?: Record<string, string | number>
+): string {
+  if (t) return t(key, vars);
+  if (!vars) return fallback;
+  return fallback.replaceAll("{{count}}", String(vars.count ?? ""));
+}
+
 export async function analyzeFrameSlots(
   frameImage: string | null | undefined,
-  template: { width: number; height: number }
+  template: { width: number; height: number },
+  t?: FrameSlotTranslate
 ): Promise<{
   slots: TemplateSlot[];
   confidence: number;
@@ -478,7 +495,11 @@ export async function analyzeFrameSlots(
       slots: createFallbackSlots(template),
       confidence: 0.35,
       mode: "fallback",
-      message: "Tidak ada gambar frame, menggunakan layout standar.",
+      message: frameSlotMessage(
+        t,
+        "editor.ai.noFrame",
+        "Tidak ada gambar frame, menggunakan layout standar."
+      ),
     };
   }
 
@@ -492,7 +513,11 @@ export async function analyzeFrameSlots(
       slots: createFallbackSlots(template),
       confidence: 0.35,
       mode: "fallback",
-      message: "Canvas tidak tersedia, menggunakan layout standar.",
+      message: frameSlotMessage(
+        t,
+        "editor.ai.noCanvas",
+        "Canvas tidak tersedia, menggunakan layout standar."
+      ),
     };
   }
   context.drawImage(image, 0, 0, template.width, template.height);
@@ -509,8 +534,11 @@ export async function analyzeFrameSlots(
       slots: createFallbackSlots(template),
       confidence: 0.35,
       mode: "fallback",
-      message:
-        "Area transparan tidak terdeteksi jelas, menggunakan layout standar.",
+      message: frameSlotMessage(
+        t,
+        "editor.ai.noTransparency",
+        "Area transparan tidak terdeteksi jelas, menggunakan layout standar."
+      ),
     };
   }
 
@@ -527,6 +555,11 @@ export async function analyzeFrameSlots(
     mode: "detected",
     slots,
     confidence,
-    message: `Terdeteksi ${slots.length} slot dari frame yang diunggah.`,
+    message: frameSlotMessage(
+      t,
+      "editor.ai.detected",
+      "Terdeteksi {{count}} slot dari frame yang diunggah.",
+      { count: slots.length }
+    ),
   };
 }

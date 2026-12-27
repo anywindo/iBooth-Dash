@@ -27,7 +27,8 @@ import {
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { useI18n } from "@/components/i18n-provider";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
   Sidebar,
@@ -37,110 +38,110 @@ import {
 
 interface NavItem {
   href: string;
-  label: string;
+  labelKey: string;
   icon: LucideIcon;
   exact?: boolean;
 }
 
 interface NavGroup {
   id: string;
-  title: string;
+  titleKey: string;
   items: NavItem[];
 }
 
 const NAV_GROUPS: NavGroup[] = [
   {
     id: "operational",
-    title: "Operasional",
+    titleKey: "nav.groups.operational",
     items: [
       {
         href: "/dashboard",
-        label: "Ringkasan",
+        labelKey: "nav.items.overview",
         icon: LayoutDashboard,
         exact: true,
       },
       {
         href: "/dashboard/transactions",
-        label: "Transaksi",
+        labelKey: "nav.items.transactions",
         icon: ReceiptText,
       },
       {
         href: "/dashboard/outputs",
-        label: "Output Foto",
+        labelKey: "nav.items.outputs",
         icon: Images,
       },
     ],
   },
   {
     id: "kiosk",
-    title: "Kiosk & Konten",
+    titleKey: "nav.groups.kiosk",
     items: [
       {
         href: "/dashboard/devices",
-        label: "Perangkat",
+        labelKey: "nav.items.devices",
         icon: MonitorSmartphone,
       },
       {
         href: "/dashboard/kiosk",
-        label: "Mode Kiosk",
+        labelKey: "nav.items.kiosk",
         icon: Maximize2,
       },
       {
         href: "/dashboard/terms",
-        label: "Syarat Kiosk",
+        labelKey: "nav.items.terms",
         icon: FileText,
       },
       {
         href: "/dashboard/branding",
-        label: "Branding & Sambutan",
+        labelKey: "nav.items.branding",
         icon: Palette,
       },
       {
         href: "/dashboard/templates",
-        label: "Template & Editor",
+        labelKey: "nav.items.templates",
         icon: LayoutTemplate,
       },
     ],
   },
   {
     id: "commerce",
-    title: "Bisnis & Pembayaran",
+    titleKey: "nav.groups.commerce",
     items: [
       {
         href: "/dashboard/settings",
-        label: "Merchant & Harga",
+        labelKey: "nav.items.merchant",
         icon: Store,
         exact: true,
       },
       {
         href: "/dashboard/settings/payment",
-        label: "Pembayaran",
+        labelKey: "nav.items.payment",
         icon: CreditCard,
       },
       {
         href: "/dashboard/settings/vouchers",
-        label: "Promo & Voucher",
+        labelKey: "nav.items.vouchers",
         icon: TicketPercent,
       },
     ],
   },
   {
     id: "system",
-    title: "Sistem & Tim",
+    titleKey: "nav.groups.system",
     items: [
       {
         href: "/dashboard/settings/alerts",
-        label: "Notifikasi & Alert",
+        labelKey: "nav.items.alerts",
         icon: Bell,
       },
       {
         href: "/dashboard/settings/team",
-        label: "Tim & Akses",
+        labelKey: "nav.items.team",
         icon: Users,
       },
       {
         href: "/dashboard/logs",
-        label: "Log & Aktivitas",
+        labelKey: "nav.items.logs",
         icon: ScrollText,
       },
     ],
@@ -150,23 +151,23 @@ const NAV_GROUPS: NavGroup[] = [
 const MOBILE_PRIMARY_ITEMS: NavItem[] = [
   {
     href: "/dashboard",
-    label: "Ringkasan",
+    labelKey: "nav.items.overview",
     icon: LayoutDashboard,
     exact: true,
   },
   {
     href: "/dashboard/devices",
-    label: "Perangkat",
+    labelKey: "nav.items.devices",
     icon: MonitorSmartphone,
   },
   {
     href: "/dashboard/transactions",
-    label: "Transaksi",
+    labelKey: "nav.items.transactions",
     icon: ReceiptText,
   },
   {
     href: "/dashboard/templates",
-    label: "Template",
+    labelKey: "nav.items.templatesShort",
     icon: LayoutTemplate,
   },
 ];
@@ -197,6 +198,7 @@ export function DashboardNavShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useI18n();
   const isFullBleedEditor = pathname.startsWith("/dashboard/templates/editor");
   const [selectedTenantId, setSelectedTenantId] = useState(
     activeTenantId ?? ""
@@ -247,13 +249,13 @@ export function DashboardNavShell({
     };
   }, [mobileMenuOpen, closeMobileMenu]);
 
-  let activePageTitle = "Dashboard";
-  let activeGroupTitle = "Kontrol kiosk & pembayaran";
+  let activePageTitle = t("nav.defaultTitle");
+  let activeGroupTitle = t("nav.defaultGroup");
   for (const group of NAV_GROUPS) {
     const matched = group.items.find((item) => isNavItemActive(pathname, item));
     if (matched) {
-      activePageTitle = matched.label;
-      activeGroupTitle = group.title;
+      activePageTitle = t(matched.labelKey);
+      activeGroupTitle = t(group.titleKey);
       break;
     }
   }
@@ -298,7 +300,7 @@ export function DashboardNavShell({
           <div className="flex h-full min-w-0 items-center gap-2.5 md:w-[260px] md:shrink-0 md:gap-3 md:border-r md:border-border md:px-4">
             <Link
               href="/dashboard"
-              aria-label="iBooth Dash — Ringkasan"
+              aria-label={t("nav.overviewAria")}
               className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -349,15 +351,15 @@ export function DashboardNavShell({
                 {tenants.length > 1 && activeTenantId ? (
                   <div className="relative">
                     <select
-                      aria-label="Pilih tenant aktif"
+                      aria-label={t("nav.selectTenant")}
                       value={selectedTenantId}
                       disabled={switching}
                       onChange={(e) => handleSwitchTenant(e.target.value)}
                       className="h-10 max-w-[240px] cursor-pointer appearance-none truncate rounded-[10px] border border-input bg-card pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {tenants.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name} ({t.role})
+                      {tenants.map((tenant) => (
+                        <option key={tenant.id} value={tenant.id}>
+                          {tenant.name} ({tenant.role})
                         </option>
                       ))}
                     </select>
@@ -372,16 +374,8 @@ export function DashboardNavShell({
                   </span>
                 )}
               </div>
+              <LanguageToggle className="h-9 md:h-10" />
               <ThemeToggle className="h-9 w-9 md:h-10 md:w-10" />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLogout}
-                className="hidden h-10 shrink-0 rounded-[10px] px-3.5 md:inline-flex"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Keluar</span>
-              </Button>
             </div>
           </div>
         </div>
@@ -392,7 +386,7 @@ export function DashboardNavShell({
           {NAV_GROUPS.map((group, idx) => (
             <SidebarGroup
               key={group.id}
-              title={group.title}
+              title={t(group.titleKey)}
               className={idx === NAV_GROUPS.length - 1 ? "flex-1" : undefined}
             >
               {group.items.map((item) => {
@@ -401,7 +395,7 @@ export function DashboardNavShell({
                   <SidebarItem
                     key={item.href}
                     href={item.href}
-                    title={item.label}
+                    title={t(item.labelKey)}
                     active={isNavItemActive(pathname, item)}
                     icon={<Icon className="h-[17px] w-[17px]" />}
                   />
@@ -409,14 +403,24 @@ export function DashboardNavShell({
               })}
             </SidebarGroup>
           ))}
-          <div className="mt-auto border-t border-border/70 px-4 py-3 text-[11px] leading-relaxed text-muted-foreground">
-            <Link href="/legal" className="font-semibold hover:text-foreground">
-              Dokumen hukum
-            </Link>
-            <span aria-hidden="true"> · </span>
-            <Link href="/legal/privacy" className="hover:text-foreground">
-              Privasi
-            </Link>
+          <div className="mt-auto border-t border-border/70 px-3 py-3">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex min-h-[36px] w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[13.5px] font-medium text-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+            >
+              <LogOut className="h-[17px] w-[17px]" aria-hidden="true" />
+              <span>{t("common.logout")}</span>
+            </button>
+            <div className="px-2.5 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+              <Link href="/legal" className="font-semibold hover:text-foreground">
+                {t("common.legalDocs")}
+              </Link>
+              <span aria-hidden="true"> · </span>
+              <Link href="/legal/privacy" className="hover:text-foreground">
+                {t("common.privacyShort")}
+              </Link>
+            </div>
           </div>
         </Sidebar>
 
@@ -444,7 +448,7 @@ export function DashboardNavShell({
             id="mobile-nav-sheet"
             role="dialog"
             aria-modal="true"
-            aria-label="Menu Navigasi Dashboard"
+            aria-label={t("nav.mobileMenu")}
             className="mobile-sheet-up absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-[22px] border-t border-border bg-card shadow-2xl"
           >
             <div className="mx-auto mb-1 mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border" />
@@ -454,15 +458,15 @@ export function DashboardNavShell({
                 {tenants.length > 1 && activeTenantId ? (
                   <div className="relative">
                     <select
-                      aria-label="Pilih tenant aktif"
+                      aria-label={t("nav.selectTenant")}
                       value={selectedTenantId}
                       disabled={switching}
                       onChange={(e) => handleSwitchTenant(e.target.value)}
                       className="h-10 w-full cursor-pointer appearance-none truncate rounded-[10px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {tenants.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name} ({t.role})
+                      {tenants.map((tenant) => (
+                        <option key={tenant.id} value={tenant.id}>
+                          {tenant.name} ({tenant.role})
                         </option>
                       ))}
                     </select>
@@ -477,7 +481,7 @@ export function DashboardNavShell({
                       {merchantName}
                     </span>
                     <span className="text-xs leading-tight text-muted-foreground">
-                      Menu Navigasi
+                      {t("nav.mobileMenuTitle")}
                     </span>
                   </div>
                 )}
@@ -486,7 +490,7 @@ export function DashboardNavShell({
               <button
                 ref={closeSheetButtonRef}
                 type="button"
-                aria-label="Tutup menu navigasi"
+                aria-label={t("nav.closeMenu")}
                 onClick={() => closeMobileMenu({ restoreFocus: true })}
                 className="touch-target inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -498,7 +502,7 @@ export function DashboardNavShell({
               {NAV_GROUPS.map((group) => (
                 <section key={group.id}>
                   <h2 className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                    {group.title}
+                    {t(group.titleKey)}
                   </h2>
                   <div className="divide-y divide-border/60 overflow-hidden rounded-[14px] border border-border/80 bg-background/60">
                     {group.items.map((item) => {
@@ -527,7 +531,7 @@ export function DashboardNavShell({
                                   : "text-muted-foreground"
                               )}
                             />
-                            <span className="truncate">{item.label}</span>
+                            <span className="truncate">{t(item.labelKey)}</span>
                           </span>
                           {active ? (
                             <span
@@ -551,10 +555,10 @@ export function DashboardNavShell({
             <div className="shrink-0 border-t border-border/70 bg-card px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
               <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <Link href="/legal" onClick={() => closeMobileMenu()} className="font-semibold hover:text-foreground">
-                  Dokumen hukum
+                  {t("common.legalDocs")}
                 </Link>
                 <Link href="/legal/privacy" onClick={() => closeMobileMenu()} className="hover:text-foreground">
-                  Privasi
+                  {t("common.privacyShort")}
                 </Link>
               </div>
               <button
@@ -563,7 +567,7 @@ export function DashboardNavShell({
                 className="touch-action-btn touch-action-danger"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>Keluar dari Akun</span>
+                <span>{t("nav.logoutAccount")}</span>
               </button>
             </div>
           </div>
@@ -571,7 +575,7 @@ export function DashboardNavShell({
       )}
 
       <nav
-        aria-label="Navigasi utama mobile"
+        aria-label={t("nav.mobileNav")}
         className="fixed bottom-0 left-0 right-0 z-30 border-t border-border/80 bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         <div className="grid grid-cols-5 px-1.5 pb-1 pt-1.5">
@@ -606,7 +610,7 @@ export function DashboardNavShell({
                       : "font-medium text-muted-foreground"
                   )}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </span>
               </Link>
             );
@@ -617,7 +621,7 @@ export function DashboardNavShell({
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-controls="mobile-nav-sheet"
             aria-expanded={mobileMenuOpen}
-            aria-label="Menu lainnya"
+            aria-label={t("nav.moreMenu")}
             className="touch-target flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span
@@ -648,7 +652,7 @@ export function DashboardNavShell({
                   : "font-medium text-muted-foreground"
               )}
             >
-              Menu
+              {t("nav.menu")}
             </span>
           </button>
         </div>

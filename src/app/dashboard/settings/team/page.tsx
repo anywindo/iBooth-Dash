@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getServerTranslator } from "@/lib/i18n/server";
 import { getDashboardContext } from "@/lib/dashboardAuth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { TenantMember } from "@/types/database";
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function SettingsTeamPage() {
   const ctx = await getDashboardContext({ autoProvision: true });
   if (!ctx) redirect("/login");
+  const { t } = await getServerTranslator();
 
   const admin = createSupabaseAdminClient();
   const { data: memberRows } = await admin
@@ -42,8 +44,8 @@ export default async function SettingsTeamPage() {
   return (
     <HigSettingsPane>
       <HigSettingsHeader
-        title="Tim & Akses"
-        subtitle="Undang staf admin atau kelola akses pemilik untuk tenant ini."
+        title={t("pages.teamTitle")}
+        subtitle={t("pages.teamSubtitle")}
       />
 
       <TeamManager

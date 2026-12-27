@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
+import { useT } from "@/components/i18n-provider";
 import { Bell, Check, Copy, KeyRound, Store, Webhook } from "lucide-react";
 
 export function MerchantSettingsForm({
@@ -19,6 +20,7 @@ export function MerchantSettingsForm({
 }: {
   initialTenant: Tenant;
 }) {
+  const t = useT();
   const router = useRouter();
   const [merchantName, setMerchantName] = useState(initialTenant.merchant_name);
   const [defaultPriceIdr, setDefaultPriceIdr] = useState(
@@ -52,13 +54,13 @@ export function MerchantSettingsForm({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(json.error || "Gagal menyimpan pengaturan merchant");
+        throw new Error(json.error || t("settingsForms.saveMerchantFailed"));
       }
-      const okMsg = "Pengaturan merchant & harga berhasil disimpan.";
+      const okMsg = t("settingsForms.merchantSaved");
       showToast(okMsg, "success");
       router.refresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal menyimpan";
+      const msg = err instanceof Error ? err.message : t("settingsForms.saveFailed");
       showToast(msg, "error");
     } finally {
       setSavingTenant(false);
@@ -68,12 +70,12 @@ export function MerchantSettingsForm({
   return (
     <form onSubmit={handleSaveTenant}>
       <HigSettingsSection
-        title="Merchant & Harga Sesi"
-        footer="Harga di atas menjadi nominal resmi yang ditagihkan ke pelanggan (kecuali mesin memiliki harga khusus)."
+        title={t("settingsForms.merchantTitle")}
+        footer={t("settingsForms.merchantFooter")}
       >
         <HigSettingsRow
           icon={<Store className="h-4 w-4" />}
-          label="Nama Merchant"
+          label={t("settingsForms.merchantName")}
           htmlFor="merchantName"
         >
           <Input
@@ -86,8 +88,8 @@ export function MerchantSettingsForm({
         </HigSettingsRow>
 
         <HigSettingsRow
-          label="Harga per Sesi (IDR)"
-          description="Minimal Rp 1.000, kelipatan Rp 500"
+          label={t("settingsForms.sessionPrice")}
+          description={t("settingsForms.sessionPriceDesc")}
           htmlFor="defaultPriceIdr"
         >
           <Input
@@ -103,8 +105,8 @@ export function MerchantSettingsForm({
         </HigSettingsRow>
 
         <HigSettingsRow
-          label="Harga Cetak Ulang (IDR)"
-          description="Opsional — kosongkan untuk memakai harga sesi"
+          label={t("settingsForms.reprintPrice")}
+          description={t("settingsForms.reprintPriceDesc")}
           htmlFor="reprintPriceIdr"
         >
           <Input
@@ -112,7 +114,7 @@ export function MerchantSettingsForm({
             type="number"
             min={1000}
             step={500}
-            placeholder="Contoh: 10000"
+            placeholder={t("settingsForms.reprintPlaceholder")}
             value={reprintPriceIdr}
             onChange={(e) => setReprintPriceIdr(e.target.value)}
             className="w-full tabular-nums sm:w-64"
@@ -120,8 +122,8 @@ export function MerchantSettingsForm({
         </HigSettingsRow>
 
         <HigSettingsRow
-          label="Batas Waktu Pembayaran (detik)"
-          description="Antara 60 hingga 3600 detik"
+          label={t("settingsForms.paymentTimeout")}
+          description={t("settingsForms.paymentTimeoutDesc")}
           htmlFor="qrisExpirySeconds"
         >
           <Input
@@ -139,7 +141,9 @@ export function MerchantSettingsForm({
         <HigSettingsRow stacked>
           <div className="flex justify-end">
             <Button type="submit" disabled={savingTenant}>
-              {savingTenant ? "Menyimpan..." : "Simpan Pengaturan Merchant"}
+              {savingTenant
+                ? t("common.saving")
+                : t("settingsForms.saveMerchant")}
             </Button>
           </div>
         </HigSettingsRow>
@@ -160,6 +164,7 @@ export function MidtransSettingsForm({
   };
   canManagePayment?: boolean;
 }) {
+  const t = useT();
   const [environment, setEnvironment] = useState<PaymentEnvironment>(
     initialPaymentConfig.environment
   );
@@ -184,7 +189,7 @@ export function MidtransSettingsForm({
     e.preventDefault();
     if (!canManagePayment) return;
     if (!accountPassword) {
-      showToast("Masukkan password akun Anda untuk konfirmasi.", "error");
+      showToast(t("settingsForms.needPassword"), "error");
       return;
     }
     setSavingPayment(true);
@@ -205,17 +210,17 @@ export function MidtransSettingsForm({
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(json.error || "Gagal menyimpan konfigurasi Midtrans");
+        throw new Error(json.error || t("settingsForms.saveMidtransFailed"));
       }
       if (json.config?.serverKeyHint) {
         setServerKeyHint(json.config.serverKeyHint);
       }
       setServerKey("");
       setAccountPassword("");
-      const okMsg = "Konfigurasi Midtrans berhasil dienkripsi dan disimpan.";
+      const okMsg = t("settingsForms.midtransSaved");
       showToast(okMsg, "success");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal menyimpan";
+      const msg = err instanceof Error ? err.message : t("settingsForms.saveFailed");
       showToast(msg, "error");
     } finally {
       setSavingPayment(false);
@@ -240,14 +245,14 @@ export function MidtransSettingsForm({
       };
       if (!res.ok || !json.ok) {
         throw new Error(
-          json.message || json.error || "Koneksi Midtrans gagal diverifikasi"
+          json.message || json.error || t("settingsForms.midtransTestFailed")
         );
       }
-      const okMsg = json.message || "Koneksi Midtrans valid.";
+      const okMsg = json.message || t("settingsForms.midtransValid");
       showToast(okMsg, "success");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal menguji koneksi Midtrans";
+        err instanceof Error ? err.message : t("settingsForms.midtransTestError");
       showToast(msg, "error");
     } finally {
       setTestingPayment(false);
@@ -258,7 +263,7 @@ export function MidtransSettingsForm({
     try {
       await navigator.clipboard.writeText(webhookUrl);
       setCopied(true);
-      showToast("Webhook URL disalin ke clipboard.", "success");
+      showToast(t("settingsForms.webhookCopied"), "success");
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard API unavailable
@@ -269,27 +274,27 @@ export function MidtransSettingsForm({
     <div className="space-y-6">
       <form onSubmit={handleSavePayment}>
         <HigSettingsSection
-          title="Midtrans BYOK (Core API)"
-          footer="Server Key dienkripsi AES-256-GCM di server dan bersifat write-only."
+          title={t("settingsForms.midtransTitle")}
+          footer={t("settingsForms.midtransFooter")}
         >
           <HigSettingsRow
             icon={<KeyRound className="h-4 w-4" />}
-            label="Environment Midtrans"
+            label={t("settingsForms.midtransEnv")}
           >
             <HigSegmented
-              ariaLabel="Environment Midtrans"
+              ariaLabel={t("settingsForms.midtransEnv")}
               value={environment}
               onChange={setEnvironment}
               options={[
-                { value: "sandbox", label: "Sandbox" },
-                { value: "production", label: "Production" },
+                { value: "sandbox", label: t("settingsForms.sandbox") },
+                { value: "production", label: t("settingsForms.production") },
               ]}
             />
           </HigSettingsRow>
 
           <HigSettingsRow
-            label="Merchant ID Midtrans"
-            description="Opsional"
+            label={t("settingsForms.merchantId")}
+            description={t("settingsForms.optional")}
             htmlFor="merchantId"
           >
             <Input
@@ -302,11 +307,11 @@ export function MidtransSettingsForm({
           </HigSettingsRow>
 
           <HigSettingsRow
-            label="Server Key Midtrans"
+            label={t("settingsForms.serverKey")}
             description={
               serverKeyHint
-                ? `Tersimpan: ${serverKeyHint} — kosongkan jika tidak ingin mengganti`
-                : "SB-Mid-server-... atau Mid-server-..."
+                ? t("settingsForms.serverKeySaved", { hint: serverKeyHint })
+                : t("settingsForms.serverKeyHint")
             }
             htmlFor="serverKey"
           >
@@ -316,8 +321,8 @@ export function MidtransSettingsForm({
               autoComplete="off"
               placeholder={
                 serverKeyHint
-                  ? "Kosongkan jika tetap"
-                  : "SB-Mid-server-... / Mid-server-..."
+                  ? t("settingsForms.serverKeyKeep")
+                  : t("settingsForms.serverKeyPlaceholder")
               }
               value={serverKey}
               onChange={(e) => setServerKey(e.target.value)}
@@ -326,23 +331,23 @@ export function MidtransSettingsForm({
           </HigSettingsRow>
 
           <HigSettingsRow
-            label="Aktifkan Pembayaran"
-            description="Izinkan mesin kiosk memproses pembayaran dinamis"
+            label={t("settingsForms.enablePayment")}
+            description={t("settingsForms.enablePaymentDesc")}
           >
             <HigSwitch
               checked={isEnabled}
               onChange={setIsEnabled}
               disabled={!canManagePayment}
-              ariaLabel="Aktifkan Pembayaran"
+              ariaLabel={t("settingsForms.enablePayment")}
             />
           </HigSettingsRow>
 
           <HigSettingsRow
-            label="Konfirmasi Password Akun"
+            label={t("settingsForms.confirmPassword")}
             description={
               canManagePayment
-                ? "Wajib diisi setiap kali menyimpan perubahan kredensial Midtrans"
-                : "Hanya owner tenant yang dapat mengubah kredensial Midtrans"
+                ? t("settingsForms.confirmPasswordDesc")
+                : t("settingsForms.ownerOnly")
             }
             htmlFor="paymentAccountPassword"
           >
@@ -350,7 +355,7 @@ export function MidtransSettingsForm({
               id="paymentAccountPassword"
               type="password"
               autoComplete="current-password"
-              placeholder="Password akun owner"
+              placeholder={t("settingsForms.ownerPasswordPlaceholder")}
               disabled={!canManagePayment}
               value={accountPassword}
               onChange={(e) => setAccountPassword(e.target.value)}
@@ -366,15 +371,17 @@ export function MidtransSettingsForm({
                 disabled={!canManagePayment || testingPayment || savingPayment}
                 onClick={handleTestPayment}
               >
-                {testingPayment ? "Menguji..." : "Test Koneksi"}
+                {testingPayment
+                  ? t("settingsForms.testing")
+                  : t("settingsForms.testConnection")}
               </Button>
               <Button
                 type="submit"
                 disabled={!canManagePayment || savingPayment || testingPayment}
               >
                 {savingPayment
-                  ? "Mengenkripsi..."
-                  : "Simpan Konfigurasi Midtrans"}
+                  ? t("settingsForms.encrypting")
+                  : t("settingsForms.saveMidtrans")}
               </Button>
             </div>
           </HigSettingsRow>
@@ -382,12 +389,12 @@ export function MidtransSettingsForm({
       </form>
 
       <HigSettingsSection
-        title="Webhook Notification URL"
-        footer="Tempel URL ini ke Dashboard Midtrans → Settings → Configuration → Payment Notification URL."
+        title={t("settingsForms.webhookTitle")}
+        footer={t("settingsForms.webhookFooter")}
       >
         <HigSettingsRow
           icon={<Webhook className="h-4 w-4" />}
-          label="Payment Notification URL"
+          label={t("settingsForms.paymentNotificationUrl")}
           stacked
         >
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -401,12 +408,12 @@ export function MidtransSettingsForm({
               {copied ? (
                 <>
                   <Check className="h-4 w-4 text-[hsl(var(--ok-fg))]" />
-                  Tersalin
+                  {t("settingsForms.copied")}
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4" />
-                  Salin URL
+                  {t("settingsForms.copyUrl")}
                 </>
               )}
             </Button>
@@ -422,6 +429,7 @@ export function AlertSettingsForm({
 }: {
   initialTenant: Tenant;
 }) {
+  const t = useT();
   const [alertsEnabled, setAlertsEnabled] = useState(
     Boolean(initialTenant.alerts_enabled)
   );
@@ -456,12 +464,12 @@ export function AlertSettingsForm({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(json.error || "Gagal menyimpan pengaturan alert");
+        throw new Error(json.error || t("settingsForms.saveAlertsFailed"));
       }
-      const okMsg = "Pengaturan notifikasi proaktif berhasil disimpan.";
+      const okMsg = t("settingsForms.alertsSaved");
       showToast(okMsg, "success");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal menyimpan";
+      const msg = err instanceof Error ? err.message : t("settingsForms.saveFailed");
       showToast(msg, "error");
     } finally {
       setSavingAlerts(false);
@@ -485,13 +493,13 @@ export function AlertSettingsForm({
         error?: string;
       };
       if (!res.ok || !json.ok) {
-        throw new Error(json.error || "Gagal mengirim notifikasi uji");
+        throw new Error(json.error || t("settingsForms.alertTestFailed"));
       }
-      const okMsg = json.message || "Notifikasi uji berhasil dikirim.";
+      const okMsg = json.message || t("settingsForms.alertTestSent");
       showToast(okMsg, "success");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Gagal mengirim notifikasi uji";
+        err instanceof Error ? err.message : t("settingsForms.alertTestFailed");
       showToast(msg, "error");
     } finally {
       setTestingAlerts(false);
@@ -501,24 +509,24 @@ export function AlertSettingsForm({
   return (
     <form onSubmit={handleSaveAlerts}>
       <HigSettingsSection
-        title="Notifikasi & Alert Proaktif"
-        footer="Kirim peringatan otomatis saat kamera/printer bermasalah, kertas menipis, atau disk hampir penuh (cooldown 15 menit per mesin)."
+        title={t("settingsForms.alertsTitle")}
+        footer={t("settingsForms.alertsFooter")}
       >
         <HigSettingsRow
           icon={<Bell className="h-4 w-4" />}
-          label="Aktifkan Notifikasi Proaktif"
-          description="Kirim alert otomatis melalui webhook Telegram / Discord / Slack"
+          label={t("settingsForms.enableAlerts")}
+          description={t("settingsForms.enableAlertsDesc")}
         >
           <HigSwitch
             checked={alertsEnabled}
             onChange={setAlertsEnabled}
-            ariaLabel="Aktifkan Notifikasi Proaktif"
+            ariaLabel={t("settingsForms.enableAlerts")}
           />
         </HigSettingsRow>
 
         <HigSettingsRow
-          label="Webhook URL Alert"
-          description="Telegram Bot API, Discord, Slack, atau webhook kustom"
+          label={t("settingsForms.webhookUrl")}
+          description={t("settingsForms.webhookUrlDesc")}
           htmlFor="alertWebhookUrl"
         >
           <Input
@@ -532,8 +540,8 @@ export function AlertSettingsForm({
         </HigSettingsRow>
 
         <HigSettingsRow
-          label="Telegram Chat ID"
-          description="Opsional — diisi jika memakai Telegram Bot API"
+          label={t("settingsForms.telegramChatId")}
+          description={t("settingsForms.telegramChatIdDesc")}
           htmlFor="alertTelegramChatId"
         >
           <Input
@@ -546,8 +554,8 @@ export function AlertSettingsForm({
         </HigSettingsRow>
 
         <HigSettingsRow
-          label="Batas Kertas Menipis (lembar)"
-          description="Antara 1 hingga 500 lembar"
+          label={t("settingsForms.lowPaper")}
+          description={t("settingsForms.lowPaperDesc")}
           htmlFor="alertLowPaperThreshold"
         >
           <Input
@@ -569,10 +577,12 @@ export function AlertSettingsForm({
               disabled={testingAlerts || savingAlerts}
               onClick={handleTestAlert}
             >
-              {testingAlerts ? "Mengirim..." : "Test Notifikasi"}
+              {testingAlerts
+                ? t("settingsForms.sending")
+                : t("settingsForms.testAlert")}
             </Button>
             <Button type="submit" disabled={savingAlerts || testingAlerts}>
-              {savingAlerts ? "Menyimpan..." : "Simpan Pengaturan Alert"}
+              {savingAlerts ? t("common.saving") : t("settingsForms.saveAlerts")}
             </Button>
           </div>
         </HigSettingsRow>

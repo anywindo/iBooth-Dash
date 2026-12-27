@@ -19,6 +19,7 @@ import {
 } from "@/lib/editor/editorStore";
 import type { TemplateSlot } from "@/types/database";
 import { showToast } from "@/components/ui/toast";
+import { useT } from "@/components/i18n-provider";
 
 export function TemplateCreationWizard({
   isOpen,
@@ -31,6 +32,7 @@ export function TemplateCreationWizard({
   onOpenAdvanced: (initialTemplate: EditorTemplate | null) => void;
   onSaveQuick: (initialTemplate: EditorTemplate) => Promise<void>;
 }) {
+  const t = useT();
   const [step, setStep] = useState<"choose" | "simplified">("choose");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -82,12 +84,12 @@ export function TemplateCreationWizard({
           ? findBestPresetForFrame(frameSize)
           : findBestPresetForFrame({ width: 1200, height: 1800 });
       initialTemplate = normalizeEditorTemplate({
-        name: name || "Untitled Template",
+        name: name || t("editor.untitled"),
         description,
         tags: tags
           ? tags
               .split(",")
-              .map((t) => t.trim())
+              .map((tag) => tag.trim())
               .filter(Boolean)
           : [],
         theme,
@@ -116,21 +118,18 @@ export function TemplateCreationWizard({
       setFrameImage(dataUrl);
       setFrameSize(size);
 
-      const result = await analyzeFrameSlots(dataUrl, size);
+      const result = await analyzeFrameSlots(dataUrl, size, t);
       if (result.slots && result.slots.length > 0) {
         setAnalyzedSlots(result.slots);
         showToast(
-          `Terdeteksi ${result.slots.length} slot foto secara otomatis`,
+          t("editor.toast.wizardDetected", { count: result.slots.length }),
           "success"
         );
       } else {
-        showToast(
-          "Tidak ditemukan slot otomatis, silakan atur di Advanced Editor.",
-          "warning"
-        );
+        showToast(t("editor.toast.wizardNoSlots"), "warning");
       }
     } catch {
-      showToast("Gagal menganalisis gambar frame.", "error");
+      showToast(t("editor.toast.wizardAnalyzeFailed"), "error");
     } finally {
       setIsAnalyzing(false);
     }
@@ -138,15 +137,15 @@ export function TemplateCreationWizard({
 
   const handleSavePublish = async () => {
     if (!name.trim()) {
-      showToast("Masukkan nama template.", "warning");
+      showToast(t("editor.toast.wizardNeedName"), "warning");
       return;
     }
     if (!frameImage) {
-      showToast("Unggah gambar frame terlebih dahulu.", "warning");
+      showToast(t("editor.toast.wizardNeedFrame"), "warning");
       return;
     }
     if (analyzedSlots.length === 0) {
-      showToast("Gunakan Advanced Editor untuk mengatur slot.", "warning");
+      showToast(t("editor.toast.wizardNeedAdvanced"), "warning");
       return;
     }
 
@@ -155,7 +154,7 @@ export function TemplateCreationWizard({
       const preset = findBestPresetForFrame(frameSize);
       const parsedTags = tags
         .split(",")
-        .map((t) => t.trim())
+        .map((tag) => tag.trim())
         .filter(Boolean);
       const newTemplate = normalizeEditorTemplate({
         name: name.trim(),
@@ -208,13 +207,14 @@ export function TemplateCreationWizard({
         <div className="ed-wizard-head">
           <h2>
             {step === "choose"
-              ? "Buat Template Baru"
-              : "Setup Cepat (Auto-Detect Slot)"}
+              ? t("editor.wizard.titleNew")
+              : t("editor.wizard.titleQuick")}
           </h2>
           <button
             type="button"
             className="ed-btn ed-btn-ghost"
             onClick={handleClose}
+            aria-label={t("editor.wizard.close")}
           >
             <X size={18} />
           </button>
@@ -231,11 +231,8 @@ export function TemplateCreationWizard({
                 <div className="ed-wizard-choice-icon">
                   <Sparkles size={20} />
                 </div>
-                <h3>Mode Cepat (Unggah PNG)</h3>
-                <p>
-                  Unggah PNG frame transparan dan biarkan deteksi otomatis
-                  mengatur posisi slot foto.
-                </p>
+                <h3>{t("editor.wizard.quickMode")}</h3>
+                <p>{t("editor.wizard.quickModeDesc")}</p>
               </button>
 
               <button
@@ -246,11 +243,8 @@ export function TemplateCreationWizard({
                 <div className="ed-wizard-choice-icon">
                   <FileEdit size={20} />
                 </div>
-                <h3>Canvas Editor Lengkap</h3>
-                <p>
-                  Mulai dari kanvas kosong dengan layer teks, bentuk, stiker,
-                  ruler, dan kontrol presisi.
-                </p>
+                <h3>{t("editor.wizard.fullEditor")}</h3>
+                <p>{t("editor.wizard.fullEditorDesc")}</p>
               </button>
             </div>
           )}
@@ -259,48 +253,48 @@ export function TemplateCreationWizard({
             <div className="ed-wizard-form-grid">
               <div className="ed-wizard-col">
                 <label>
-                  Nama Template
+                  {t("editor.wizard.name")}
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Contoh: Wedding Strip Minimal"
+                    placeholder={t("editor.wizard.namePlaceholder")}
                   />
                 </label>
 
                 <label>
-                  Deskripsi
+                  {t("editor.wizard.description")}
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Catatan singkat template..."
+                    placeholder={t("editor.wizard.descriptionPlaceholder")}
                     rows={3}
                   />
                 </label>
 
                 <div className="form-grid">
                   <label>
-                    Tema
+                    {t("editor.wizard.theme")}
                     <select
                       value={theme}
                       onChange={(e) => setTheme(e.target.value)}
                     >
                       {TEMPLATE_THEMES.map((item) => (
                         <option key={item} value={item}>
-                          {item}
+                          {t(`editor.themes.${item}`)}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label>
-                    Gaya Warna
+                    {t("editor.wizard.colorStyle")}
                     <select
                       value={colorStyle}
                       onChange={(e) => setColorStyle(e.target.value)}
                     >
                       {TEMPLATE_COLOR_STYLES.map((style) => (
                         <option key={style} value={style}>
-                          {style}
+                          {t(`editor.colorStyles.${style}`)}
                         </option>
                       ))}
                     </select>
@@ -308,18 +302,18 @@ export function TemplateCreationWizard({
                 </div>
 
                 <label>
-                  Tags (pisahkan koma)
+                  {t("editor.wizard.tags")}
                   <input
                     type="text"
                     value={tags}
                     onChange={(e) => setTags(e.target.value)}
-                    placeholder="wedding, minimal"
+                    placeholder={t("editor.wizard.tagsPlaceholder")}
                   />
                 </label>
               </div>
 
               <div className="ed-wizard-col">
-                <span className="ed-mini-label">Gambar Frame (PNG/WebP)</span>
+                <span className="ed-mini-label">{t("editor.wizard.frameImage")}</span>
                 {!frameImage ? (
                   <div
                     onClick={() => fileInputRef.current?.click()}
@@ -340,12 +334,12 @@ export function TemplateCreationWizard({
                     className={`ed-wizard-dropzone ${isDragging ? "dragging" : ""}`}
                   >
                     {isAnalyzing ? (
-                      <span>Menganalisis slot...</span>
+                      <span>{t("editor.wizard.analyzing")}</span>
                     ) : (
                       <>
                         <Upload size={24} />
-                        <strong>Klik atau seret PNG frame</strong>
-                        <small>Area transparan akan dideteksi sebagai slot</small>
+                        <strong>{t("editor.wizard.dropTitle")}</strong>
+                        <small>{t("editor.wizard.dropHint")}</small>
                       </>
                     )}
                   </div>
@@ -361,7 +355,7 @@ export function TemplateCreationWizard({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={frameImage}
-                        alt="Frame preview"
+                        alt={t("editor.wizard.previewAlt")}
                         style={{
                           width: "100%",
                           height: "100%",
@@ -394,7 +388,7 @@ export function TemplateCreationWizard({
                               fontWeight: 700,
                             }}
                           >
-                            Slot {index + 1}
+                            {t("editor.wizard.slotLabel", { n: index + 1 })}
                           </span>
                         </div>
                       ))}
@@ -403,6 +397,7 @@ export function TemplateCreationWizard({
                       type="button"
                       className="ed-btn ed-btn-ghost"
                       style={{ position: "absolute", top: 8, right: 8 }}
+                      aria-label={t("editor.wizard.removeFrame")}
                       onClick={() => {
                         setFrameImage(null);
                         setAnalyzedSlots([]);
@@ -435,7 +430,7 @@ export function TemplateCreationWizard({
               className="ed-btn ed-btn-ghost"
               onClick={() => setStep("choose")}
             >
-              Kembali
+              {t("editor.wizard.back")}
             </button>
             <div style={{ display: "flex", gap: "10px" }}>
               <button
@@ -444,7 +439,7 @@ export function TemplateCreationWizard({
                 onClick={handleOpenAdvanced}
                 disabled={isSaving || isAnalyzing}
               >
-                <FileEdit size={15} /> Buka di Editor Lengkap
+                <FileEdit size={15} /> {t("editor.wizard.openFull")}
               </button>
               <button
                 type="button"
@@ -453,7 +448,7 @@ export function TemplateCreationWizard({
                 disabled={isSaving || isAnalyzing || !frameImage}
               >
                 <Check size={15} />{" "}
-                {isSaving ? "Menyimpan..." : "Simpan Template"}
+                {isSaving ? t("common.saving") : t("editor.wizard.save")}
               </button>
             </div>
           </div>

@@ -22,8 +22,18 @@ import {
   Type,
   Unlock,
 } from "lucide-react";
+import { useT } from "@/components/i18n-provider";
 import type { EditorLayer } from "@/lib/editor/editorStore";
 import type { EditorContextMenuState } from "./EditorContextMenu";
+
+function layerTypeLabel(
+  t: (key: string) => string,
+  type: string
+): string {
+  const typeKey = `editor.layerTypes.${type}`;
+  const typeLabel = t(typeKey);
+  return typeLabel === typeKey ? type : typeLabel;
+}
 
 const TYPE_ICONS: Record<
   string,
@@ -60,6 +70,7 @@ export function LayersPanel({
   onDeleteLayer: (layerIds: string | string[]) => void;
   onContextMenu?: (menu: EditorContextMenuState) => void;
 }) {
+  const t = useT();
   const [dragDisplayIdx, setDragDisplayIdx] = useState<number | null>(null);
   const [dragOverDisplayIdx, setDragOverDisplayIdx] = useState<number | null>(
     null
@@ -92,20 +103,20 @@ export function LayersPanel({
   return (
     <div className="layers-panel-body">
       <div className="layers-panel-header">
-        <span className="panel-title">Layers ({layers.length})</span>
+        <span className="panel-title">{t("editor.layers.title", { count: layers.length })}</span>
         <button
           type="button"
           className="ed-btn ed-btn-primary"
           onClick={() => onAddSlot()}
         >
           <Plus size={14} />
-          <span>Tambah Slot</span>
+          <span>{t("editor.layers.addSlot")}</span>
         </button>
       </div>
 
       {layers.length === 0 ? (
         <div className="empty-state" style={{ margin: "12px" }}>
-          Gunakan toolbar di kanvas untuk menambah slot foto, bentuk, teks, atau gambar.
+          {t("editor.layers.empty")}
         </div>
       ) : (
         <div className="layer-list">
@@ -165,7 +176,7 @@ export function LayersPanel({
                     });
                   }}
                 >
-                  <span className="slot-drag-grip" title="Seret untuk ubah urutan z-order">
+                  <span className="slot-drag-grip" title={t("editor.layers.reorder")}>
                     <GripVertical size={13} />
                   </span>
                   {isGroup ? (
@@ -185,7 +196,7 @@ export function LayersPanel({
                       )}
                     </button>
                   ) : null}
-                  <span className="layer-type-icon" title={layer.type}>
+                  <span className="layer-type-icon" title={layerTypeLabel(t, layer.type)}>
                     <Icon size={14} />
                   </span>
 
@@ -209,7 +220,7 @@ export function LayersPanel({
                           setEditingId(layer.id);
                           setEditingName(layer.name);
                         }}
-                        title="Klik ganda untuk ganti nama"
+                        title={t("editor.layers.rename")}
                       >
                         {layer.name}
                       </span>
@@ -223,7 +234,7 @@ export function LayersPanel({
                     <button
                       type="button"
                       className={`layer-icon-btn ${isLocked ? "active" : ""}`}
-                      title={isLocked ? "Buka kunci layer" : "Kunci layer"}
+                      title={isLocked ? t("editor.layers.unlock") : t("editor.layers.lock")}
                       onClick={() =>
                         onUpdateLayer(layer.id, { locked: !isLocked })
                       }
@@ -233,7 +244,7 @@ export function LayersPanel({
                     <button
                       type="button"
                       className={`layer-icon-btn ${isHidden ? "active" : ""}`}
-                      title={isHidden ? "Tampilkan layer" : "Sembunyikan layer"}
+                      title={isHidden ? t("editor.layers.show") : t("editor.layers.hide")}
                       onClick={() =>
                         onUpdateLayer(layer.id, { visible: isHidden })
                       }
@@ -243,7 +254,7 @@ export function LayersPanel({
                     <button
                       type="button"
                       className="layer-icon-btn danger"
-                      title="Hapus layer"
+                      title={t("editor.layers.delete")}
                       onClick={() => onDeleteLayer(layer.id)}
                     >
                       <Trash2 size={13} />
