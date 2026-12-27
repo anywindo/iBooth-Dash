@@ -1,6 +1,22 @@
 import { NextResponse } from "next/server";
 import { authenticateKioskUser, hasExplicitTenant } from "@/lib/apiAuth";
-import type { KioskDevice } from "@/types/database";
+import { resolveReprintPriceIdr, resolveSessionPriceIdr } from "@/lib/pricing";
+import type { KioskDevice, Tenant } from "@/types/database";
+
+function registrationPricing(tenant: Tenant, device: KioskDevice) {
+  return {
+    defaultPriceIdr: resolveSessionPriceIdr({
+      defaultPriceIdr: tenant.default_price_idr,
+      devicePriceOverrideIdr: device.price_override_idr,
+    }),
+    reprintPriceIdr: resolveReprintPriceIdr({
+      defaultPriceIdr: tenant.default_price_idr,
+      tenantReprintPriceIdr: tenant.reprint_price_idr,
+      devicePriceOverrideIdr: device.price_override_idr,
+      deviceReprintPriceOverrideIdr: device.reprint_price_override_idr,
+    }),
+  };
+}
 
 export const runtime = "nodejs";
 export const preferredRegion = "sin1";
@@ -103,7 +119,11 @@ export async function POST(request: Request) {
         .eq("command_type", "force_logout")
         .eq("status", "pending");
 
-      return NextResponse.json({ device: updated, tenant: auth.tenant });
+      return NextResponse.json({
+        device: updated,
+        tenant: auth.tenant,
+        ...registrationPricing(auth.tenant, updated),
+      });
     }
 
     const { data: created, error: insertError } = await auth.admin
@@ -127,7 +147,11 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { device: created, tenant: auth.tenant },
+      {
+        device: created,
+        tenant: auth.tenant,
+        ...registrationPricing(auth.tenant, created),
+      },
       { status: 201 }
     );
   } catch (err) {

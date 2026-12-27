@@ -2,8 +2,13 @@ import { NextResponse } from "next/server";
 import { authenticateKioskDevice } from "@/lib/apiAuth";
 import { decryptServerKey } from "@/lib/crypto";
 import { resolveEffectiveMaintenance } from "@/lib/deviceSchedule";
-import { chargeMidtransQris, generateOrderId } from "@/lib/midtrans";
+import {
+  cancelMidtransTransaction,
+  chargeMidtransQris,
+  generateOrderId,
+} from "@/lib/midtrans";
 import { resolveQrisChargeAmount } from "@/lib/pricing";
+import { cancelPendingQrisForDevice } from "@/lib/qrisCancel";
 import { checkRateLimit, checkSharedRateLimit } from "@/lib/rateLimit";
 import { evaluateVoucher, normalizeVoucherCode } from "@/lib/vouchers";
 import type {
@@ -22,7 +27,6 @@ export async function POST(request: Request) {
       deviceId?: string;
       tenantId?: string;
       transactionType?: unknown;
-      amountIdr?: unknown;
       voucherCode?: string;
     };
 
@@ -132,12 +136,35 @@ export async function POST(request: Request) {
       tenantReprintPriceIdr: auth.tenant.reprint_price_idr,
       devicePriceOverrideIdr: auth.device.price_override_idr,
       deviceReprintPriceOverrideIdr: auth.device.reprint_price_override_idr,
-      requestedAmountIdr: body.amountIdr,
     });
     if (!pricing.ok) {
       return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
     let amountIdr = pricing.amountIdr;
+
+    // A new charge replaces any abandoned QR for this device so the old code cannot still be paid.
+    const replaced = await cancelPendingQrisForDevice({
+      admin: auth.admin,
+      tenantId: auth.tenant.id,
+      deviceUuid: auth.device.id,
+      transactionType,
+    });
+    if (replaced.paidTx) {
+      return NextResponse.json(
+        {
+          transactionId: replaced.paidTx.id,
+          orderId: replaced.paidTx.order_id,
+          amountIdr: replaced.paidTx.amount_idr,
+          qrString: replaced.paidTx.qr_string,
+          qrImageUrl: null,
+          expiresAt: replaced.paidTx.expires_at,
+          merchantName: auth.tenant.merchant_name,
+          transactionType: replaced.paidTx.transaction_type,
+          status: "paid",
+        },
+        { status: 200 }
+      );
+    }
 
     let appliedVoucher: Voucher | null = null;
     if (
@@ -224,43 +251,135 @@ export async function POST(request: Request) {
 
     const orderId = generateOrderId(auth.tenant.id);
     const isReprint = transactionType === "reprint";
+    const reservedExpiresAt = new Date(
+      Date.now() + auth.tenant.qris_expiry_seconds * 1000
+    ).toISOString();
 
-    const charge = await chargeMidtransQris({
-      serverKey,
-      environment: paymentConfig.environment,
-      orderId,
-      amountIdr,
-      expirySeconds: auth.tenant.qris_expiry_seconds,
-      merchantName: auth.tenant.merchant_name,
-      itemId: isReprint ? "photobooth-reprint" : "photobooth-session",
-      itemName: isReprint
-        ? `Cetak Ulang Photobooth (${auth.tenant.merchant_name.slice(0, 23)})`
-        : undefined,
-    });
-
-    const { data: tx, error: txErr } = await auth.admin
-      .from("transactions")
-      .insert({
-        tenant_id: auth.tenant.id,
-        device_id: auth.device.id,
-        order_id: charge.orderId,
-        provider: "midtrans",
-        transaction_type: transactionType,
-        provider_tx_id: charge.providerTxId,
-        amount_idr: amountIdr,
-        qr_string: charge.qrString,
-        status: "pending",
-        expires_at: charge.expiresAt,
-        ...(appliedVoucher ? { voucher_id: appliedVoucher.id } : {}),
-      })
-      .select("*")
-      .single<Transaction>();
-
-    if (txErr || !tx) {
-      return NextResponse.json(
-        { error: txErr?.message || "Gagal menyimpan transaksi QRIS" },
-        { status: 500 }
+    let reservedTx: Transaction | null = null;
+    if (appliedVoucher) {
+      const { data: reserved, error: reserveErr } = await auth.admin.rpc(
+        "create_pending_voucher_transaction",
+        {
+          p_tenant_id: auth.tenant.id,
+          p_device_id: auth.device.id,
+          p_order_id: orderId,
+          p_amount_idr: amountIdr,
+          p_expires_at: reservedExpiresAt,
+          p_voucher_id: appliedVoucher.id,
+          p_transaction_type: transactionType,
+        }
       );
+      if (reserveErr || !reserved) {
+        const message = reserveErr?.message || "";
+        if (message.includes("VOUCHER_RESERVED")) {
+          return NextResponse.json(
+            {
+              error:
+                "Kuota voucher sedang dipakai transaksi lain yang belum selesai, coba lagi sebentar.",
+              code: "VOUCHER_RESERVED",
+            },
+            { status: 409 }
+          );
+        }
+        if (
+          message.includes("VOUCHER_INACTIVE") ||
+          message.includes("VOUCHER_EXPIRED") ||
+          message.includes("VOUCHER_DEVICE_MISMATCH") ||
+          message.includes("VOUCHER_NOT_FOUND")
+        ) {
+          return NextResponse.json(
+            { error: "Kode voucher tidak dapat digunakan" },
+            { status: 400 }
+          );
+        }
+        return NextResponse.json(
+          { error: reserveErr?.message || "Gagal menahan kuota voucher" },
+          { status: 500 }
+        );
+      }
+      reservedTx = (Array.isArray(reserved) ? reserved[0] : reserved) as Transaction;
+    }
+
+    let charge;
+    try {
+      charge = await chargeMidtransQris({
+        serverKey,
+        environment: paymentConfig.environment,
+        orderId,
+        amountIdr,
+        expirySeconds: auth.tenant.qris_expiry_seconds,
+        merchantName: auth.tenant.merchant_name,
+        itemId: isReprint ? "photobooth-reprint" : "photobooth-session",
+        itemName: isReprint
+          ? `Cetak Ulang Photobooth (${auth.tenant.merchant_name.slice(0, 23)})`
+          : undefined,
+      });
+    } catch (chargeErr) {
+      if (reservedTx) {
+        await auth.admin
+          .from("transactions")
+          .update({ status: "failed" })
+          .eq("id", reservedTx.id)
+          .eq("status", "pending");
+      }
+      throw chargeErr;
+    }
+
+    let tx: Transaction | null = null;
+    if (reservedTx) {
+      const { data: updatedTx, error: updateErr } = await auth.admin
+        .from("transactions")
+        .update({
+          provider_tx_id: charge.providerTxId,
+          qr_string: charge.qrString,
+          expires_at: charge.expiresAt,
+        })
+        .eq("id", reservedTx.id)
+        .eq("status", "pending")
+        .select("*")
+        .maybeSingle<Transaction>();
+      if (updateErr || !updatedTx) {
+        await cancelMidtransTransaction({
+          serverKey,
+          environment: paymentConfig.environment,
+          orderId,
+        }).catch(() => null);
+        await auth.admin
+          .from("transactions")
+          .update({ status: "failed" })
+          .eq("id", reservedTx.id)
+          .eq("status", "pending");
+        return NextResponse.json(
+          { error: updateErr?.message || "Gagal menyimpan transaksi QRIS" },
+          { status: 500 }
+        );
+      }
+      tx = updatedTx;
+    } else {
+      const { data: insertedTx, error: txErr } = await auth.admin
+        .from("transactions")
+        .insert({
+          tenant_id: auth.tenant.id,
+          device_id: auth.device.id,
+          order_id: charge.orderId,
+          provider: "midtrans",
+          transaction_type: transactionType,
+          provider_tx_id: charge.providerTxId,
+          amount_idr: amountIdr,
+          qr_string: charge.qrString,
+          status: "pending",
+          expires_at: charge.expiresAt,
+        })
+        .select("*")
+        .single<Transaction>();
+
+      if (txErr || !insertedTx) {
+        return NextResponse.json(
+          { error: txErr?.message || "Gagal menyimpan transaksi QRIS" },
+          { status: 500 }
+        );
+      }
+      tx = insertedTx;
     }
 
     return NextResponse.json(

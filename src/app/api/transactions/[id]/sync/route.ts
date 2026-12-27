@@ -4,7 +4,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { decryptServerKey } from "@/lib/crypto";
 import {
   fetchMidtransTransactionStatus,
-  mapMidtransStatus,
+  resolveVerifiedMidtransStatus,
 } from "@/lib/midtrans";
 import type { TenantPaymentConfig, Transaction } from "@/types/database";
 
@@ -66,10 +66,11 @@ export async function POST(
       });
 
       if (remote) {
-        const mapped = mapMidtransStatus(
-          remote.transactionStatus,
-          remote.fraudStatus
-        );
+        const mapped = resolveVerifiedMidtransStatus({
+          statusCode: remote.statusCode,
+          transactionStatus: remote.transactionStatus,
+          fraudStatus: remote.fraudStatus,
+        });
         const parsedGross = Number(remote.grossAmountRaw);
         const amountMatches =
           Number.isFinite(parsedGross) &&

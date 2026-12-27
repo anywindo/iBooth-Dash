@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authenticateKioskDevice } from "@/lib/apiAuth";
 import { checkSharedRateLimit } from "@/lib/rateLimit";
+import { boothPassExpiresAt, type BoothPassRecord } from "@/lib/boothPass";
 import { evaluateVoucher, normalizeVoucherCode } from "@/lib/vouchers";
 import type { Voucher } from "@/types/database";
 
@@ -105,12 +106,17 @@ export async function POST(request: Request) {
     }
 
     const dryRun = Boolean(body.dryRun);
+    let issuedBoothPassId: string | null = null;
+    let issuedBoothPassExpiresAt: string | null = null;
     if (!dryRun) {
+      const nextUsedCount = voucher.used_count + 1;
       const { data: updated, error: updateErr } = await auth.admin
         .from("vouchers")
-        .update({ used_count: voucher.used_count + 1 })
+        .update({ used_count: nextUsedCount })
         .eq("id", voucher.id)
+        .eq("is_active", true)
         .eq("used_count", voucher.used_count)
+        .lt("used_count", voucher.max_uses)
         .select("id")
         .maybeSingle();
 
@@ -122,6 +128,32 @@ export async function POST(request: Request) {
           { error: "Voucher baru saja digunakan, silakan coba lagi" },
           { status: 409 }
         );
+      }
+
+      if (evaluation.isFree) {
+        const expiresAt = boothPassExpiresAt();
+        const { data: pass, error: passErr } = await auth.admin
+          .from("kiosk_booth_passes")
+          .insert({
+            tenant_id: auth.tenant.id,
+            device_id: auth.device.id,
+            source: "voucher",
+            source_ref: `${voucher.id}:${nextUsedCount}`,
+            template_id: null,
+            status: "active",
+            expires_at: expiresAt,
+          })
+          .select("id, expires_at")
+          .maybeSingle<Pick<BoothPassRecord, "id" | "expires_at">>();
+
+        if (passErr || !pass) {
+          return NextResponse.json(
+            { error: passErr?.message || "Gagal menerbitkan booth pass voucher" },
+            { status: 500 }
+          );
+        }
+        issuedBoothPassId = pass.id;
+        issuedBoothPassExpiresAt = pass.expires_at;
       }
     }
 
@@ -135,6 +167,8 @@ export async function POST(request: Request) {
       discountIdr: evaluation.discountIdr,
       finalAmountIdr: evaluation.finalAmountIdr,
       isFree: evaluation.isFree,
+      boothPassId: issuedBoothPassId,
+      boothPassExpiresAt: issuedBoothPassExpiresAt,
     });
   } catch (err) {
     return NextResponse.json(

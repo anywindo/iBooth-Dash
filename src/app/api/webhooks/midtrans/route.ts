@@ -4,6 +4,7 @@ import { decryptServerKey, verifyMidtransSignature } from "@/lib/crypto";
 import {
   fetchMidtransTransactionStatus,
   mapMidtransStatus,
+  resolveVerifiedMidtransStatus,
 } from "@/lib/midtrans";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import type { TenantPaymentConfig, Transaction } from "@/types/database";
@@ -74,10 +75,6 @@ export async function POST(request: Request) {
       typeof payload.fraud_status === "string"
         ? payload.fraud_status.trim()
         : null;
-    const providerTxId =
-      typeof payload.transaction_id === "string"
-        ? payload.transaction_id.trim()
-        : null;
 
     if (
       !orderId ||
@@ -135,14 +132,9 @@ export async function POST(request: Request) {
       signatureKey,
     });
 
-    let effectiveStatusCode = statusCode;
-    let effectiveGrossAmountRaw = grossAmountRaw;
-    let effectiveTransactionStatus = transactionStatus;
-    let effectiveFraudStatus = fraudStatus;
-    let effectiveProviderTxId = providerTxId;
-    let effectivePayload = payload as Record<string, unknown>;
-    let verifiedVia: "signature" | "status_api" = "signature";
-
+    // transaction_status is not covered by signature_key. A captured pending
+    // notification can be replayed with a rewritten status, so payment state
+    // always comes from Midtrans Get Status rather than the webhook body.
     if (!validSignature) {
       const incomingMapped = mapMidtransStatus(transactionStatus, fraudStatus);
       // Already-finalized transactions and no-op "pending" notifications never change DB state;
@@ -171,28 +163,34 @@ export async function POST(request: Request) {
           }
         );
       }
-
-      const remote = await fetchMidtransTransactionStatus({
-        serverKey,
-        environment: paymentConfig.environment,
-        orderId,
-      });
-
-      if (!remote) {
-        return NextResponse.json(
-          { error: "Invalid Midtrans signature" },
-          { status: 401 }
-        );
-      }
-
-      verifiedVia = "status_api";
-      effectiveStatusCode = remote.statusCode || statusCode;
-      effectiveGrossAmountRaw = remote.grossAmountRaw || grossAmountRaw;
-      effectiveTransactionStatus = remote.transactionStatus;
-      effectiveFraudStatus = remote.fraudStatus;
-      effectiveProviderTxId = remote.providerTxId ?? providerTxId;
-      effectivePayload = remote.raw;
     }
+
+    const remote = await fetchMidtransTransactionStatus({
+      serverKey,
+      environment: paymentConfig.environment,
+      orderId,
+    });
+
+    if (!remote) {
+      return NextResponse.json(
+        {
+          error: validSignature
+            ? "Failed to confirm Midtrans status"
+            : "Invalid Midtrans signature",
+        },
+        { status: validSignature ? 502 : 401 }
+      );
+    }
+
+    const verifiedVia: "signature" | "status_api" = validSignature
+      ? "signature"
+      : "status_api";
+    const effectiveStatusCode = remote.statusCode;
+    const effectiveGrossAmountRaw = remote.grossAmountRaw;
+    const effectiveTransactionStatus = remote.transactionStatus;
+    const effectiveFraudStatus = remote.fraudStatus;
+    const effectiveProviderTxId = remote.providerTxId;
+    const effectivePayload = remote.raw;
 
     const parsedGross = Number(effectiveGrossAmountRaw);
     if (!Number.isFinite(parsedGross) || Math.round(parsedGross) !== tx.amount_idr) {
@@ -217,10 +215,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: eventErr.message }, { status: 500 });
     }
 
-    const mappedStatus = mapMidtransStatus(
-      effectiveTransactionStatus,
-      effectiveFraudStatus
-    );
+    const mappedStatus = resolveVerifiedMidtransStatus({
+      statusCode: effectiveStatusCode,
+      transactionStatus: effectiveTransactionStatus,
+      fraudStatus: effectiveFraudStatus,
+    });
     if (!mappedStatus || mappedStatus === "pending") {
       return NextResponse.json({ ok: true, status: tx.status, verifiedVia });
     }

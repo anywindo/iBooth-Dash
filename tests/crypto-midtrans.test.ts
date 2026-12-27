@@ -8,7 +8,10 @@ import {
   maskServerKeyHint,
   verifyMidtransSignature,
 } from "../src/lib/crypto.ts";
-import { mapMidtransStatus } from "../src/lib/midtrans.ts";
+import {
+  mapMidtransStatus,
+  resolveVerifiedMidtransStatus,
+} from "../src/lib/midtrans.ts";
 
 const TEST_MASTER_KEY = crypto.randomBytes(32).toString("base64");
 
@@ -98,4 +101,39 @@ test("mapMidtransStatus maps Midtrans statuses accurately", () => {
   assert.equal(mapMidtransStatus("expire", null), "expired");
   assert.equal(mapMidtransStatus("cancel", null), "cancelled");
   assert.equal(mapMidtransStatus("deny", null), "failed");
+});
+
+test("paid Midtrans status requires status_code 200", () => {
+  assert.equal(
+    resolveVerifiedMidtransStatus({
+      statusCode: "200",
+      transactionStatus: "settlement",
+      fraudStatus: "accept",
+    }),
+    "paid"
+  );
+  assert.equal(
+    resolveVerifiedMidtransStatus({
+      statusCode: "201",
+      transactionStatus: "settlement",
+      fraudStatus: "accept",
+    }),
+    null
+  );
+  assert.equal(
+    resolveVerifiedMidtransStatus({
+      statusCode: "201",
+      transactionStatus: "pending",
+      fraudStatus: "accept",
+    }),
+    "pending"
+  );
+  assert.equal(
+    resolveVerifiedMidtransStatus({
+      statusCode: "202",
+      transactionStatus: "expire",
+      fraudStatus: "accept",
+    }),
+    "expired"
+  );
 });

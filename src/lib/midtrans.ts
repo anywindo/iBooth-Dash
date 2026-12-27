@@ -125,6 +125,67 @@ export async function chargeMidtransQris(params: {
   };
 }
 
+export interface MidtransCancelResult {
+  ok: boolean;
+  statusCode: string;
+  transactionStatus: string | null;
+  alreadyFinal: boolean;
+  raw: Record<string, unknown> | null;
+}
+
+export async function cancelMidtransTransaction(params: {
+  serverKey: string;
+  environment: PaymentEnvironment;
+  orderId: string;
+}): Promise<MidtransCancelResult> {
+  const baseUrl =
+    params.environment === "production"
+      ? "https://api.midtrans.com"
+      : "https://api.sandbox.midtrans.com";
+  const authHeader = Buffer.from(`${params.serverKey}:`, "utf8").toString(
+    "base64"
+  );
+
+  const response = await fetch(
+    `${baseUrl}/v2/${encodeURIComponent(params.orderId)}/cancel`,
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Basic ${authHeader}`,
+      },
+      cache: "no-store",
+    }
+  );
+
+  const data = (await response.json().catch(() => null)) as Record<
+    string,
+    unknown
+  > | null;
+  const statusCode = String(data?.status_code ?? response.status);
+  const transactionStatus =
+    typeof data?.transaction_status === "string"
+      ? data.transaction_status.trim()
+      : null;
+
+  // 412: Midtrans will not change a transaction that is already settled/expired.
+  const alreadyFinal = statusCode === "412";
+  const ok =
+    alreadyFinal ||
+    statusCode === "200" ||
+    transactionStatus === "cancel" ||
+    transactionStatus === "expire";
+
+  return {
+    ok,
+    statusCode,
+    transactionStatus,
+    alreadyFinal,
+    raw: data,
+  };
+}
+
 export function mapMidtransStatus(
   transactionStatus: string,
   fraudStatus?: string | null
@@ -151,6 +212,21 @@ export function mapMidtransStatus(
     default:
       return null;
   }
+}
+
+export function resolveVerifiedMidtransStatus(params: {
+  statusCode: string;
+  transactionStatus: string;
+  fraudStatus?: string | null;
+}): TransactionStatus | null {
+  const mapped = mapMidtransStatus(
+    params.transactionStatus,
+    params.fraudStatus
+  );
+  if (mapped === "paid" && String(params.statusCode ?? "").trim() !== "200") {
+    return null;
+  }
+  return mapped;
 }
 
 export interface MidtransStatusResult {

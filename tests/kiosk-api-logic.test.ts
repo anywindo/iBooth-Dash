@@ -17,7 +17,12 @@ import {
   isWithinOperatingHours,
   resolveEffectiveMaintenance,
 } from "../src/lib/deviceSchedule.ts";
-import { resolveQrisChargeAmount } from "../src/lib/pricing.ts";
+import {
+  resolveQrisChargeAmount,
+  resolveReprintPriceIdr,
+  resolveSessionPriceIdr,
+} from "../src/lib/pricing.ts";
+import { mapMidtransStatus } from "../src/lib/midtrans.ts";
 import { evaluateVoucher, normalizeVoucherCode } from "../src/lib/vouchers.ts";
 
 test("mergeHardwareSettingsPayload keeps a pending branding save when a later command only updates printer settings", () => {
@@ -113,14 +118,13 @@ test("getStaleCommandCutoffIso returns exact TTL offset", () => {
   assert.equal(new Date(cutoff).getTime(), nowMs - COMMAND_TTL_MS);
 });
 
-test("resolveQrisChargeAmount enforces tenant pricing and validates reprint fallback", () => {
+test("resolveQrisChargeAmount enforces server-side session and reprint pricing", () => {
   // Session always uses tenant default_price_idr
   assert.deepEqual(
     resolveQrisChargeAmount({
       transactionType: "session",
       defaultPriceIdr: 25000,
       tenantReprintPriceIdr: 10000,
-      requestedAmountIdr: 1000,
     }),
     { ok: true, amountIdr: 25000 }
   );
@@ -131,40 +135,18 @@ test("resolveQrisChargeAmount enforces tenant pricing and validates reprint fall
       transactionType: "reprint",
       defaultPriceIdr: 25000,
       tenantReprintPriceIdr: 10000,
-      requestedAmountIdr: 1500,
     }),
     { ok: true, amountIdr: 10000 }
   );
 
-  // Reprint falls back to requestedAmountIdr when tenantReprintPriceIdr is null
+  // Unset reprint prices fall back to the server session price, never a client amount
   assert.deepEqual(
     resolveQrisChargeAmount({
       transactionType: "reprint",
       defaultPriceIdr: 25000,
       tenantReprintPriceIdr: null,
-      requestedAmountIdr: 15000,
     }),
-    { ok: true, amountIdr: 15000 }
-  );
-
-  // Reject invalid reprint amounts
-  assert.equal(
-    resolveQrisChargeAmount({
-      transactionType: "reprint",
-      defaultPriceIdr: 25000,
-      tenantReprintPriceIdr: null,
-      requestedAmountIdr: 500,
-    }).ok,
-    false
-  );
-  assert.equal(
-    resolveQrisChargeAmount({
-      transactionType: "reprint",
-      defaultPriceIdr: 25000,
-      tenantReprintPriceIdr: null,
-      requestedAmountIdr: 1500.5,
-    }).ok,
-    false
+    { ok: true, amountIdr: 25000 }
   );
 
   // Device-level price overrides take precedence over tenant defaults
@@ -182,10 +164,49 @@ test("resolveQrisChargeAmount enforces tenant pricing and validates reprint fall
       defaultPriceIdr: 25000,
       tenantReprintPriceIdr: 10000,
       deviceReprintPriceOverrideIdr: 15000,
-      requestedAmountIdr: 5000,
     }),
     { ok: true, amountIdr: 15000 }
   );
+  assert.deepEqual(
+    resolveQrisChargeAmount({
+      transactionType: "reprint",
+      defaultPriceIdr: 25000,
+      devicePriceOverrideIdr: 40000,
+      tenantReprintPriceIdr: null,
+    }),
+    { ok: true, amountIdr: 40000 }
+  );
+});
+
+test("register pricing uses device price overrides instead of tenant defaults", () => {
+  assert.equal(
+    resolveSessionPriceIdr({
+      defaultPriceIdr: 25000,
+      devicePriceOverrideIdr: 40000,
+    }),
+    40000
+  );
+  assert.equal(
+    resolveReprintPriceIdr({
+      defaultPriceIdr: 25000,
+      tenantReprintPriceIdr: 10000,
+      deviceReprintPriceOverrideIdr: 15000,
+    }),
+    15000
+  );
+  assert.equal(
+    resolveSessionPriceIdr({
+      defaultPriceIdr: 25000,
+      devicePriceOverrideIdr: null,
+    }),
+    25000
+  );
+});
+
+test("paid Midtrans settlement is not treated as a cancellable pending QRIS", () => {
+  assert.equal(mapMidtransStatus("settlement", "accept"), "paid");
+  assert.equal(mapMidtransStatus("cancel", null), "cancelled");
+  assert.equal(mapMidtransStatus("pending", null), "pending");
 });
 
 test("isWithinOperatingHours & resolveEffectiveMaintenance handle daytime and overnight schedules", () => {

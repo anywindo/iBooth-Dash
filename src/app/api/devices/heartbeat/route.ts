@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authenticateKioskDevice } from "@/lib/apiAuth";
 import { evaluateDeviceAlerts, sendAlertWebhook } from "@/lib/alerts";
 import { resolveEffectiveMaintenance } from "@/lib/deviceSchedule";
+import { resolveReprintPriceIdr, resolveSessionPriceIdr } from "@/lib/pricing";
 import {
   getStaleCommandCutoffIso,
   resolveHeartbeatPaperCapacity,
@@ -340,12 +341,16 @@ export async function POST(request: Request) {
       openTime: auth.device.open_time,
       closeTime: auth.device.close_time,
     });
-    const effectivePriceIdr =
-      auth.device.price_override_idr ?? auth.tenant.default_price_idr;
-    const effectiveReprintPriceIdr =
-      auth.device.reprint_price_override_idr ??
-      auth.tenant.reprint_price_idr ??
-      null;
+    const effectivePriceIdr = resolveSessionPriceIdr({
+      defaultPriceIdr: auth.tenant.default_price_idr,
+      devicePriceOverrideIdr: auth.device.price_override_idr,
+    });
+    const effectiveReprintPriceIdr = resolveReprintPriceIdr({
+      defaultPriceIdr: auth.tenant.default_price_idr,
+      tenantReprintPriceIdr: auth.tenant.reprint_price_idr,
+      devicePriceOverrideIdr: auth.device.price_override_idr,
+      deviceReprintPriceOverrideIdr: auth.device.reprint_price_override_idr,
+    });
 
     return NextResponse.json({
       kioskUuid: auth.device.id,

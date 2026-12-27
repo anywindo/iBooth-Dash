@@ -3,7 +3,7 @@ import { authenticateKioskUser, hasExplicitTenant } from "@/lib/apiAuth";
 import { decryptServerKey } from "@/lib/crypto";
 import {
   fetchMidtransTransactionStatus,
-  mapMidtransStatus,
+  resolveVerifiedMidtransStatus,
 } from "@/lib/midtrans";
 import type { TenantPaymentConfig, Transaction } from "@/types/database";
 
@@ -82,10 +82,11 @@ export async function GET(request: Request) {
           });
 
           if (remote) {
-            const mapped = mapMidtransStatus(
-              remote.transactionStatus,
-              remote.fraudStatus
-            );
+            const mapped = resolveVerifiedMidtransStatus({
+              statusCode: remote.statusCode,
+              transactionStatus: remote.transactionStatus,
+              fraudStatus: remote.fraudStatus,
+            });
             const parsedGross = Number(remote.grossAmountRaw);
             const amountMatches =
               Number.isFinite(parsedGross) &&

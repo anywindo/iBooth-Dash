@@ -104,7 +104,7 @@ export function MerchantSettingsForm({
 
         <HigSettingsRow
           label="Harga Cetak Ulang (IDR)"
-          description="Opsional — kosongkan untuk ikut pengaturan kiosk"
+          description="Opsional — kosongkan untuk memakai harga sesi"
           htmlFor="reprintPriceIdr"
         >
           <Input

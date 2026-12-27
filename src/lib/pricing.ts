@@ -4,49 +4,52 @@ export type PricingResolution =
   | { ok: true; amountIdr: number }
   | { ok: false; error: string };
 
+function isConfiguredPrice(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1000;
+}
+
+export function resolveSessionPriceIdr(params: {
+  defaultPriceIdr: number;
+  devicePriceOverrideIdr?: number | null;
+}): number {
+  if (isConfiguredPrice(params.devicePriceOverrideIdr)) {
+    return params.devicePriceOverrideIdr;
+  }
+  return params.defaultPriceIdr;
+}
+
+export function resolveReprintPriceIdr(params: {
+  defaultPriceIdr: number;
+  tenantReprintPriceIdr?: number | null;
+  devicePriceOverrideIdr?: number | null;
+  deviceReprintPriceOverrideIdr?: number | null;
+}): number {
+  if (isConfiguredPrice(params.deviceReprintPriceOverrideIdr)) {
+    return params.deviceReprintPriceOverrideIdr;
+  }
+  if (isConfiguredPrice(params.tenantReprintPriceIdr)) {
+    return params.tenantReprintPriceIdr;
+  }
+  // Unset reprint prices fall back to the server-owned session price.
+  // Client-supplied amounts are never used.
+  return resolveSessionPriceIdr(params);
+}
+
 export function resolveQrisChargeAmount(params: {
   transactionType: TransactionType;
   defaultPriceIdr: number;
   tenantReprintPriceIdr?: number | null;
   devicePriceOverrideIdr?: number | null;
   deviceReprintPriceOverrideIdr?: number | null;
-  requestedAmountIdr?: unknown;
 }): PricingResolution {
   if (params.transactionType === "session") {
-    if (
-      typeof params.devicePriceOverrideIdr === "number" &&
-      Number.isInteger(params.devicePriceOverrideIdr) &&
-      params.devicePriceOverrideIdr >= 1000
-    ) {
-      return { ok: true, amountIdr: params.devicePriceOverrideIdr };
-    }
-    return { ok: true, amountIdr: params.defaultPriceIdr };
+    return { ok: true, amountIdr: resolveSessionPriceIdr(params) };
   }
 
-  if (
-    typeof params.deviceReprintPriceOverrideIdr === "number" &&
-    Number.isInteger(params.deviceReprintPriceOverrideIdr) &&
-    params.deviceReprintPriceOverrideIdr >= 1000
-  ) {
-    return { ok: true, amountIdr: params.deviceReprintPriceOverrideIdr };
+  const amountIdr = resolveReprintPriceIdr(params);
+  if (!Number.isInteger(amountIdr) || amountIdr < 1000) {
+    return { ok: false, error: "Harga cetak ulang belum dikonfigurasi" };
   }
 
-  if (
-    typeof params.tenantReprintPriceIdr === "number" &&
-    Number.isInteger(params.tenantReprintPriceIdr) &&
-    params.tenantReprintPriceIdr >= 1000
-  ) {
-    return { ok: true, amountIdr: params.tenantReprintPriceIdr };
-  }
-
-  const requestedAmount = Number(params.requestedAmountIdr);
-  if (
-    !Number.isInteger(requestedAmount) ||
-    requestedAmount < 1000 ||
-    requestedAmount > 100_000_000
-  ) {
-    return { ok: false, error: "Nominal cetak ulang tidak valid" };
-  }
-
-  return { ok: true, amountIdr: requestedAmount };
+  return { ok: true, amountIdr };
 }
