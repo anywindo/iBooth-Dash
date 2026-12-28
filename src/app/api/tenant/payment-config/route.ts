@@ -8,6 +8,50 @@ import type { PaymentEnvironment, TenantPaymentConfig } from "@/types/database";
 export const runtime = "nodejs";
 export const preferredRegion = "sin1";
 
+export async function GET() {
+  try {
+    const ctx = await getDashboardContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const admin = createSupabaseAdminClient();
+    const { data: cfg, error } = await admin
+      .from("tenant_payment_configs")
+      .select("environment, merchant_id, server_key_hint, is_enabled, updated_at")
+      .eq("tenant_id", ctx.tenant.id)
+      .maybeSingle<
+        Pick<
+          TenantPaymentConfig,
+          | "environment"
+          | "merchant_id"
+          | "server_key_hint"
+          | "is_enabled"
+          | "updated_at"
+        >
+      >();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      config: {
+        environment: cfg?.environment ?? "sandbox",
+        merchantId: cfg?.merchant_id ?? null,
+        serverKeyHint: cfg?.server_key_hint ?? null,
+        isEnabled: cfg?.is_enabled ?? false,
+        updatedAt: cfg?.updated_at ?? null,
+      },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Server error" },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const ctx = await getDashboardContext();

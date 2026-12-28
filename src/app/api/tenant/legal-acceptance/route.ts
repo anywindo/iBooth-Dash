@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getDashboardUser } from "@/lib/dashboardAuth";
 import {
   LEGAL_VERSION,
   hasCurrentLegalAcceptance,
@@ -11,15 +11,11 @@ export const preferredRegion = "sin1";
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-
-    if (error || !user) {
+    const session = await getDashboardUser();
+    if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const { user } = session;
 
     const body = (await request.json().catch(() => ({}))) as {
       acceptedLegalVersion?: string;
@@ -37,9 +33,7 @@ export async function POST(request: Request) {
     }
 
     if (!hasCurrentLegalAcceptance(user.user_metadata)) {
-      const { error: updateError } = await supabase.auth.updateUser({
-        data: legalAcceptanceMetadata(),
-      });
+      const { error: updateError } = await session.updateMetadata(legalAcceptanceMetadata());
       if (updateError) {
         return NextResponse.json(
           { error: updateError.message || "Gagal menyimpan persetujuan" },

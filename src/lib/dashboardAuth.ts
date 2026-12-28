@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { createClient, type User } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -89,18 +89,64 @@ export async function provisionFirstTenantForUser(params: {
   return { role: "owner", tenant };
 }
 
-export async function getDashboardContext(options?: {
-  autoProvision?: boolean;
-}): Promise<DashboardContext | null> {
+async function getBearerToken(): Promise<string | null> {
+  const headerStore = await headers();
+  const match = (headerStore.get("authorization") ?? "").match(
+    /^Bearer\s+(.+)$/i
+  );
+  return match ? match[1].trim() || null : null;
+}
+
+/** Resolves the signed-in user from a Bearer token (mobile) or session cookies (web). */
+export async function getDashboardUser(): Promise<{
+  user: User;
+  updateMetadata: (
+    data: Record<string, unknown>
+  ) => Promise<{ error: { message: string } | null }>;
+} | null> {
+  const token = await getBearerToken();
+  if (token) {
+    const admin = createSupabaseAdminClient();
+    const {
+      data: { user },
+      error,
+    } = await admin.auth.getUser(token);
+    if (error || !user) return null;
+    return {
+      user,
+      updateMetadata: async (data) => {
+        const { error: updateError } = await admin.auth.admin.updateUserById(
+          user.id,
+          { user_metadata: { ...user.user_metadata, ...data } }
+        );
+        return { error: updateError };
+      },
+    };
+  }
+
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
-    error: userError,
+    error,
   } = await supabase.auth.getUser();
+  if (error || !user) return null;
+  return {
+    user,
+    updateMetadata: async (data) => {
+      const { error: updateError } = await supabase.auth.updateUser({ data });
+      return { error: updateError };
+    },
+  };
+}
 
-  if (userError || !user) {
+export async function getDashboardContext(options?: {
+  autoProvision?: boolean;
+}): Promise<DashboardContext | null> {
+  const session = await getDashboardUser();
+  if (!session) {
     return null;
   }
+  const { user } = session;
 
   const admin = createSupabaseAdminClient();
   const { data: rows, error: memberError } = await admin
@@ -130,6 +176,21 @@ export async function getDashboardContext(options?: {
         null,
     });
     memberships = [created];
+  }
+
+  if (await getBearerToken()) {
+    const headerStore = await headers();
+    const requestedTenantId = headerStore.get("x-tenant-id")?.trim();
+    const selected = requestedTenantId
+      ? memberships.find((m) => m.tenant.id === requestedTenantId)
+      : memberships.find((m) => m.role === "owner") ?? memberships[0];
+    if (!selected) return null;
+    return {
+      user,
+      tenant: selected.tenant,
+      role: selected.role,
+      memberships,
+    };
   }
 
   const cookieStore = await cookies();
