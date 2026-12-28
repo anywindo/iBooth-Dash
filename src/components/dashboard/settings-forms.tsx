@@ -12,8 +12,68 @@ import {
 } from "@/components/ui/hig-settings";
 import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
-import { useT } from "@/components/i18n-provider";
+import { useI18n, useT } from "@/components/i18n-provider";
 import { Bell, Check, Copy, KeyRound, Store, Webhook } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+function digitsOnly(value: string) {
+  return value.replace(/\D/g, "");
+}
+
+function formatGroupedNumber(digits: string, locale: string) {
+  if (!digits) return "";
+  return Number(digits).toLocaleString(locale === "id" ? "id-ID" : "en-US");
+}
+
+function SettingsNumberField({
+  id,
+  value,
+  onChange,
+  locale,
+  prefix,
+  suffix,
+  placeholder,
+  required = false,
+}: {
+  id: string;
+  value: string;
+  onChange: (digits: string) => void;
+  locale: string;
+  prefix?: string;
+  suffix?: string;
+  placeholder?: string;
+  required?: boolean;
+}) {
+  return (
+    <div className="flex h-10 w-full items-center overflow-hidden rounded-[8px] border border-input bg-background focus-within:border-primary focus-within:ring-[3px] focus-within:ring-[var(--accent-bg)] sm:w-64">
+      {prefix ? (
+        <span className="shrink-0 pl-3.5 text-sm font-semibold text-muted-foreground">
+          {prefix}
+        </span>
+      ) : null}
+      <Input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        required={required}
+        placeholder={placeholder}
+        value={formatGroupedNumber(value, locale)}
+        onChange={(e) => onChange(digitsOnly(e.target.value))}
+        className={cn(
+          "h-full rounded-none border-0 bg-transparent px-2.5 text-right tabular-nums shadow-none focus-visible:border-transparent focus-visible:ring-0",
+          prefix ? "pl-2" : "pl-3.5",
+          suffix ? "pr-2" : "pr-3.5"
+        )}
+      />
+      {suffix ? (
+        <span className="shrink-0 pr-3.5 text-sm font-semibold text-muted-foreground">
+          {suffix}
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 export function MerchantSettingsForm({
   initialTenant,
@@ -21,6 +81,7 @@ export function MerchantSettingsForm({
   initialTenant: Tenant;
 }) {
   const t = useT();
+  const { locale } = useI18n();
   const router = useRouter();
   const [merchantName, setMerchantName] = useState(initialTenant.merchant_name);
   const [defaultPriceIdr, setDefaultPriceIdr] = useState(
@@ -92,15 +153,13 @@ export function MerchantSettingsForm({
           description={t("settingsForms.sessionPriceDesc")}
           htmlFor="defaultPriceIdr"
         >
-          <Input
+          <SettingsNumberField
             id="defaultPriceIdr"
-            type="number"
-            min={1000}
-            step={500}
             required
-            value={defaultPriceIdr}
-            onChange={(e) => setDefaultPriceIdr(e.target.value)}
-            className="w-full tabular-nums sm:w-64"
+            locale={locale}
+            prefix="Rp"
+            value={digitsOnly(defaultPriceIdr)}
+            onChange={setDefaultPriceIdr}
           />
         </HigSettingsRow>
 
@@ -109,15 +168,13 @@ export function MerchantSettingsForm({
           description={t("settingsForms.reprintPriceDesc")}
           htmlFor="reprintPriceIdr"
         >
-          <Input
+          <SettingsNumberField
             id="reprintPriceIdr"
-            type="number"
-            min={1000}
-            step={500}
+            locale={locale}
+            prefix="Rp"
             placeholder={t("settingsForms.reprintPlaceholder")}
-            value={reprintPriceIdr}
-            onChange={(e) => setReprintPriceIdr(e.target.value)}
-            className="w-full tabular-nums sm:w-64"
+            value={digitsOnly(reprintPriceIdr)}
+            onChange={setReprintPriceIdr}
           />
         </HigSettingsRow>
 
@@ -126,15 +183,13 @@ export function MerchantSettingsForm({
           description={t("settingsForms.paymentTimeoutDesc")}
           htmlFor="qrisExpirySeconds"
         >
-          <Input
+          <SettingsNumberField
             id="qrisExpirySeconds"
-            type="number"
-            min={60}
-            max={3600}
             required
-            value={qrisExpirySeconds}
-            onChange={(e) => setQrisExpirySeconds(e.target.value)}
-            className="w-full tabular-nums sm:w-64"
+            locale={locale}
+            suffix={t("settingsForms.secondsUnit")}
+            value={digitsOnly(qrisExpirySeconds)}
+            onChange={setQrisExpirySeconds}
           />
         </HigSettingsRow>
 
