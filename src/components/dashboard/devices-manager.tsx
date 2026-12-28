@@ -75,6 +75,7 @@ type ConfirmAction =
   | { type: "restart_app"; device: KioskDevice }
   | { type: "reset_to_idle"; device: KioskDevice }
   | { type: "test_print"; device: KioskDevice }
+  | { type: "reprint_last"; device: KioskDevice }
   | { type: "unlock_settings"; device: KioskDevice }
   | { type: "kiosk_mode"; device: KioskDevice; enable: boolean }
   | { type: "unbind"; device: KioskDevice }
@@ -137,6 +138,8 @@ function formatCommandLabel(
       return t("devices.cmdResetScreen");
     case "test_print":
       return t("devices.cmdTestPrint");
+    case "reprint_last":
+      return t("devices.cmdReprintLast");
     case "test_camera":
       return t("devices.cmdTestCamera");
     case "reload_ui":
@@ -1097,6 +1100,7 @@ export function DevicesManager({
             const pendingFreeCmd = pendingByType.get("grant_free_session");
             const pendingResetCmd = pendingByType.get("reset_to_idle");
             const pendingTestPrintCmd = pendingByType.get("test_print");
+            const pendingReprintCmd = pendingByType.get("reprint_last");
             const pendingReloadCmd = pendingByType.get("reload_ui");
             const pendingRestartCmd = pendingByType.get("restart_app");
             const pendingUnlockCmd = pendingByType.get("unlock_settings");
@@ -1840,6 +1844,34 @@ export function DevicesManager({
                         <button
                           type="button"
                           disabled={
+                            busyId === device.id || Boolean(pendingReprintCmd)
+                          }
+                          onClick={() =>
+                            setConfirmAction({ type: "reprint_last", device })
+                          }
+                          className="touch-action-btn touch-action-secondary col-span-2"
+                          aria-busy={
+                            sendingCommand === "reprint_last" ||
+                            Boolean(pendingReprintCmd)
+                          }
+                        >
+                          <CommandBusyIcon
+                            spinning={
+                              sendingCommand === "reprint_last" ||
+                              Boolean(pendingReprintCmd)
+                            }
+                            idle={<RotateCcw className="h-4 w-4" />}
+                          />
+                          {sendingCommand === "reprint_last"
+                            ? t("devices.sending")
+                            : pendingReprintCmd
+                              ? t("devices.waiting")
+                              : t("devices.cmdReprintLast")}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={
                             busyId === device.id || Boolean(pendingReloadCmd)
                           }
                           onClick={() =>
@@ -2098,6 +2130,8 @@ export function DevicesManager({
                   ? t("devices.confirmResetTitle")
                   : confirmAction?.type === "test_print"
                     ? t("devices.confirmTestPrintTitle")
+                    : confirmAction?.type === "reprint_last"
+                      ? t("devices.confirmReprintLastTitle")
                     : confirmAction?.type === "reload_ui"
                       ? t("devices.confirmReloadTitle")
                       : confirmAction?.type === "restart_app"
@@ -2127,6 +2161,10 @@ export function DevicesManager({
                 })}
               {confirmAction?.type === "test_print" &&
                 t("devices.confirmTestPrintDesc", {
+                  name: confirmAction.device.device_name,
+                })}
+              {confirmAction?.type === "reprint_last" &&
+                t("devices.confirmReprintLastDesc", {
                   name: confirmAction.device.device_name,
                 })}
               {confirmAction?.type === "reload_ui" &&

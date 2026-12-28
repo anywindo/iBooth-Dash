@@ -14,7 +14,8 @@ export type CommandType =
   | "test_camera"
   | "unlock_settings"
   | "update_hardware_settings"
-  | "sync_local_templates";
+  | "sync_local_templates"
+  | "reprint_last";
 
 export type VoucherDiscountType = "free" | "fixed" | "percent";
 

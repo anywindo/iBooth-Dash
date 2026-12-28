@@ -21,6 +21,7 @@ const ALLOWED_COMMANDS = new Set<CommandType>([
   "unlock_settings",
   "update_hardware_settings",
   "sync_local_templates",
+  "reprint_last",
 ]);
 
 export async function POST(

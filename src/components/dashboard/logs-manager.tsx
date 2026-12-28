@@ -54,6 +54,8 @@ function formatCommandLabel(
       return t("logs.cmdResetScreen");
     case "test_print":
       return t("logs.cmdTestPrint");
+    case "reprint_last":
+      return t("logs.cmdReprintLast");
     case "test_camera":
       return t("logs.cmdTestCamera");
     case "reload_ui":
