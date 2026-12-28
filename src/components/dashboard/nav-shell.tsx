@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LayoutTemplate,
+  List,
   LogOut,
   Maximize2,
   MonitorSmartphone,
@@ -42,6 +43,10 @@ interface NavItem {
   icon: LucideIcon;
   exact?: boolean;
 }
+
+type MobileMenuView = "grid" | "list";
+
+const MOBILE_MENU_VIEW_KEY = "ibooth_dash_mobile_menu_view";
 
 interface NavGroup {
   id: string;
@@ -166,9 +171,9 @@ const MOBILE_PRIMARY_ITEMS: NavItem[] = [
     icon: ReceiptText,
   },
   {
-    href: "/dashboard/templates",
-    labelKey: "nav.items.templatesShort",
-    icon: LayoutTemplate,
+    href: "/dashboard/kiosk",
+    labelKey: "nav.items.kioskShort",
+    icon: Maximize2,
   },
 ];
 
@@ -205,8 +210,18 @@ export function DashboardNavShell({
   );
   const [switching, setSwitching] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileMenuView, setMobileMenuView] = useState<MobileMenuView>("grid");
+  const [mobileHeaderHidden, setMobileHeaderHidden] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeSheetButtonRef = useRef<HTMLButtonElement>(null);
+  const lastScrollYRef = useRef(0);
+  const mobileHeaderHiddenRef = useRef(false);
+
+  const setHeaderHidden = useCallback((hidden: boolean) => {
+    if (mobileHeaderHiddenRef.current === hidden) return;
+    mobileHeaderHiddenRef.current = hidden;
+    setMobileHeaderHidden(hidden);
+  }, []);
 
   const closeMobileMenu = useCallback(
     ({ restoreFocus = false }: { restoreFocus?: boolean } = {}) => {
@@ -226,8 +241,68 @@ export function DashboardNavShell({
   }, [activeTenantId]);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(MOBILE_MENU_VIEW_KEY);
+      if (saved === "grid" || saved === "list") {
+        setMobileMenuView(saved);
+      }
+    } catch {
+      // Ignore storage access errors and keep the default grid view.
+    }
+  }, []);
+
+  function updateMobileMenuView(next: MobileMenuView) {
+    setMobileMenuView(next);
+    try {
+      window.localStorage.setItem(MOBILE_MENU_VIEW_KEY, next);
+    } catch {
+      // Ignore storage access errors; the in-memory choice still applies.
+    }
+  }
+
+  useEffect(() => {
     setMobileMenuOpen(false);
-  }, [pathname]);
+    setHeaderHidden(false);
+    lastScrollYRef.current = window.scrollY;
+  }, [pathname, setHeaderHidden]);
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      setHeaderHidden(false);
+    }
+  }, [mobileMenuOpen, setHeaderHidden]);
+
+  useEffect(() => {
+    lastScrollYRef.current = window.scrollY;
+    const media = window.matchMedia("(max-width: 767px)");
+
+    function onScroll() {
+      const y = Math.max(0, window.scrollY);
+      const delta = y - lastScrollYRef.current;
+      lastScrollYRef.current = y;
+
+      if (!media.matches || y <= 16) {
+        setHeaderHidden(false);
+        return;
+      }
+      if (Math.abs(delta) < 8) return;
+      setHeaderHidden(delta > 0);
+    }
+
+    function onMediaChange() {
+      if (!media.matches) {
+        setHeaderHidden(false);
+      }
+      lastScrollYRef.current = window.scrollY;
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    media.addEventListener("change", onMediaChange);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      media.removeEventListener("change", onMediaChange);
+    };
+  }, [setHeaderHidden]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -295,87 +370,100 @@ export function DashboardNavShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-30 h-14 border-b border-border bg-card/90 backdrop-blur-md md:h-[60px] md:bg-card md:backdrop-blur-none">
-        <div className="flex h-full items-center justify-between gap-2.5 px-3.5 md:gap-3 md:px-0">
-          <div className="flex h-full min-w-0 items-center gap-2.5 md:w-[260px] md:shrink-0 md:gap-3 md:border-r md:border-border md:px-4">
-            <Link
-              href="/dashboard"
-              aria-label={t("nav.overviewAria")}
-              className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/favicon-96x96.png"
-                alt=""
-                aria-hidden="true"
-                className="h-8 w-8 rounded-[9px] object-contain md:h-[30px] md:w-[30px] md:rounded-[8px]"
-              />
-              <span className="hidden items-center md:inline-flex">
+      <header
+        className={cn(
+          "pointer-events-none fixed inset-x-0 top-0 z-30 transition-transform duration-200 ease-out md:pointer-events-auto md:sticky md:h-[60px] md:translate-y-0 md:border-b md:border-border md:bg-card",
+          mobileHeaderHidden && "max-md:-translate-y-[120%]"
+        )}
+        inert={mobileHeaderHidden || undefined}
+        onFocusCapture={() => setHeaderHidden(false)}
+      >
+        <div
+          aria-hidden="true"
+          className="mobile-header-fade pointer-events-none absolute inset-x-0 top-0 h-[calc(124px+env(safe-area-inset-top))] md:hidden"
+        />
+        <div className="relative px-3 pt-[max(10px,env(safe-area-inset-top))] md:h-full md:p-0">
+          <div className="pointer-events-auto flex h-14 items-center justify-between gap-2.5 rounded-full border border-border/80 bg-card/95 px-3 shadow-[0_12px_32px_rgba(17,17,24,0.14)] backdrop-blur-xl dark:shadow-[0_12px_32px_rgba(0,0,0,0.4)] md:h-full md:rounded-none md:border-0 md:bg-transparent md:px-0 md:shadow-none md:backdrop-blur-none">
+            <div className="flex h-full min-w-0 flex-1 items-center gap-2.5 md:w-[260px] md:flex-none md:shrink-0 md:gap-3 md:border-r md:border-border md:px-4">
+              <Link
+                href="/dashboard"
+                aria-label={t("nav.overviewAria")}
+                className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/ibootlogo-cb.png"
-                  alt="iBooth"
-                  className="h-6 w-auto dark:hidden"
+                  src="/favicon-96x96.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-8 w-8 rounded-[9px] object-contain md:h-[30px] md:w-[30px] md:rounded-[8px]"
                 />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/ibootlogo-w.png"
-                  alt="iBooth"
-                  className="hidden h-6 w-auto dark:block"
-                />
-              </span>
-            </Link>
+                <span className="hidden items-center md:inline-flex">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/ibootlogo-cb.png"
+                    alt="iBooth"
+                    className="h-6 w-auto dark:hidden"
+                  />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/ibootlogo-w.png"
+                    alt="iBooth"
+                    className="hidden h-6 w-auto dark:block"
+                  />
+                </span>
+              </Link>
 
-            <div className="flex min-w-0 flex-col md:hidden">
-              <span className="truncate text-[15px] font-extrabold leading-tight tracking-[-0.02em] text-foreground">
-                {activePageTitle}
-              </span>
-              <span className="truncate text-[11.5px] font-medium leading-tight text-muted-foreground">
-                {merchantName}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 md:px-6">
-            <div className="hidden min-w-0 flex-col md:flex">
-              <span className="truncate text-[15px] font-extrabold leading-tight tracking-[-0.02em] text-foreground">
-                {activePageTitle}
-              </span>
-              <span className="truncate text-xs leading-tight text-muted-foreground">
-                {activeGroupTitle}
-              </span>
-            </div>
-
-            <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-2.5">
-              <div className="hidden min-w-0 items-center gap-2 md:flex">
-                {tenants.length > 1 && activeTenantId ? (
-                  <div className="relative">
-                    <select
-                      aria-label={t("nav.selectTenant")}
-                      value={selectedTenantId}
-                      disabled={switching}
-                      onChange={(e) => handleSwitchTenant(e.target.value)}
-                      className="h-10 max-w-[240px] cursor-pointer appearance-none truncate rounded-[10px] border border-input bg-card pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {tenants.map((tenant) => (
-                        <option key={tenant.id} value={tenant.id}>
-                          {tenant.name} ({tenant.role})
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                  </div>
-                ) : (
-                  <span className="truncate text-sm font-bold tracking-tight text-foreground">
-                    {merchantName}
-                  </span>
-                )}
+              <div className="flex min-w-0 flex-col md:hidden">
+                <span className="truncate text-[15px] font-extrabold leading-tight tracking-[-0.02em] text-foreground">
+                  {activePageTitle}
+                </span>
+                <span className="truncate text-[11.5px] font-medium leading-tight text-muted-foreground">
+                  {merchantName}
+                </span>
               </div>
-              <LanguageToggle className="h-9 md:h-10" />
-              <ThemeToggle className="h-9 w-9 md:h-10 md:w-10" />
+            </div>
+
+            <div className="flex shrink-0 items-center justify-between gap-3 md:min-w-0 md:flex-1 md:px-6">
+              <div className="hidden min-w-0 flex-col md:flex">
+                <span className="truncate text-[15px] font-extrabold leading-tight tracking-[-0.02em] text-foreground">
+                  {activePageTitle}
+                </span>
+                <span className="truncate text-xs leading-tight text-muted-foreground">
+                  {activeGroupTitle}
+                </span>
+              </div>
+
+              <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
+                <div className="hidden min-w-0 items-center gap-2 md:flex">
+                  {tenants.length > 1 && activeTenantId ? (
+                    <div className="relative">
+                      <select
+                        aria-label={t("nav.selectTenant")}
+                        value={selectedTenantId}
+                        disabled={switching}
+                        onChange={(e) => handleSwitchTenant(e.target.value)}
+                        className="h-10 max-w-[240px] cursor-pointer appearance-none truncate rounded-[10px] border border-input bg-card pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {tenants.map((tenant) => (
+                          <option key={tenant.id} value={tenant.id}>
+                            {tenant.name} ({tenant.role})
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                      />
+                    </div>
+                  ) : (
+                    <span className="truncate text-sm font-bold tracking-tight text-foreground">
+                      {merchantName}
+                    </span>
+                  )}
+                </div>
+                <LanguageToggle className="h-9 md:h-10" />
+                <ThemeToggle className="h-9 w-9 md:h-10 md:w-10" />
+              </div>
             </div>
           </div>
         </div>
@@ -426,11 +514,11 @@ export function DashboardNavShell({
 
         <main className="min-w-0 flex-1 bg-background">
           {isFullBleedEditor ? (
-            <div className="h-[calc(100dvh-56px-64px-env(safe-area-inset-bottom))] overflow-hidden md:h-[calc(100vh-60px)]">
+            <div className="h-[100dvh] overflow-hidden pt-[calc(76px+env(safe-area-inset-top))] pb-[calc(88px+env(safe-area-inset-bottom))] md:h-[calc(100vh-60px)] md:pt-0 md:pb-0">
               {children}
             </div>
           ) : (
-            <div className="min-h-[calc(100dvh-56px)] px-4 py-5 pb-[calc(84px+env(safe-area-inset-bottom))] sm:px-8 sm:py-8 md:min-h-[calc(100vh-60px)] md:pb-8">
+            <div className="min-h-[100dvh] px-4 pb-[calc(96px+env(safe-area-inset-bottom))] pt-[calc(82px+env(safe-area-inset-top))] sm:px-8 sm:pt-[calc(90px+env(safe-area-inset-top))] md:min-h-[calc(100vh-60px)] md:px-8 md:py-8">
               <div className="mx-auto max-w-5xl">{children}</div>
             </div>
           )}
@@ -449,7 +537,7 @@ export function DashboardNavShell({
             role="dialog"
             aria-modal="true"
             aria-label={t("nav.mobileMenu")}
-            className="mobile-sheet-up absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-[22px] border-t border-border bg-card shadow-2xl"
+            className="mobile-sheet-up absolute inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] flex max-h-[min(78dvh,calc(100dvh-96px-env(safe-area-inset-top)))] flex-col overflow-hidden rounded-[22px] border border-border bg-card shadow-2xl"
           >
             <div className="mx-auto mb-1 mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border" />
 
@@ -487,15 +575,51 @@ export function DashboardNavShell({
                 )}
               </div>
 
-              <button
-                ref={closeSheetButtonRef}
-                type="button"
-                aria-label={t("nav.closeMenu")}
-                onClick={() => closeMobileMenu({ restoreFocus: true })}
-                className="touch-target inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <div
+                  role="group"
+                  aria-label={t("nav.menuView")}
+                  className="flex items-center rounded-full bg-secondary p-0.5"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={mobileMenuView === "grid"}
+                    aria-label={t("nav.gridView")}
+                    onClick={() => updateMobileMenuView("grid")}
+                    className={cn(
+                      "inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      mobileMenuView === "grid"
+                        ? "bg-card text-primary shadow-sm"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={mobileMenuView === "list"}
+                    aria-label={t("nav.listView")}
+                    onClick={() => updateMobileMenuView("list")}
+                    className={cn(
+                      "inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      mobileMenuView === "list"
+                        ? "bg-card text-primary shadow-sm"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    <List className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <button
+                  ref={closeSheetButtonRef}
+                  type="button"
+                  aria-label={t("nav.closeMenu")}
+                  onClick={() => closeMobileMenu({ restoreFocus: true })}
+                  className="touch-target inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
@@ -504,55 +628,103 @@ export function DashboardNavShell({
                   <h2 className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                     {t(group.titleKey)}
                   </h2>
-                  <div className="divide-y divide-border/60 overflow-hidden rounded-[14px] border border-border/80 bg-background/60">
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      const active = isNavItemActive(pathname, item);
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          aria-current={active ? "page" : undefined}
-                          onClick={() => closeMobileMenu()}
-                          className={cn(
-                            "touch-target flex min-h-[46px] items-center justify-between gap-3 px-3.5 py-2.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                            active
-                              ? "bg-[var(--accent-bg)] font-semibold text-primary"
-                              : "font-medium text-foreground active:bg-secondary"
-                          )}
-                        >
-                          <span className="flex min-w-0 items-center gap-3">
-                            <Icon
-                              aria-hidden="true"
-                              className={cn(
-                                "h-[18px] w-[18px] shrink-0",
-                                active
-                                  ? "text-primary"
-                                  : "text-muted-foreground"
-                              )}
-                            />
-                            <span className="truncate">{t(item.labelKey)}</span>
-                          </span>
-                          {active ? (
+                  {mobileMenuView === "grid" ? (
+                    <div className="grid grid-cols-3 gap-2">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = isNavItemActive(pathname, item);
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            aria-current={active ? "page" : undefined}
+                            onClick={() => closeMobileMenu()}
+                            className={cn(
+                              "flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-[16px] border px-2 py-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              active
+                                ? "border-[var(--accent-border)] bg-[var(--accent-bg)] text-primary"
+                                : "border-border/80 bg-background/60 text-foreground active:bg-secondary"
+                            )}
+                          >
                             <span
-                              aria-hidden="true"
-                              className="h-2 w-2 shrink-0 rounded-full bg-primary"
-                            />
-                          ) : (
-                            <ChevronRight
-                              aria-hidden="true"
-                              className="h-4 w-4 shrink-0 text-muted-foreground/60"
-                            />
-                          )}
-                        </Link>
-                      );
-                    })}
-                  </div>
+                              className={cn(
+                                "flex h-9 w-9 items-center justify-center rounded-full",
+                                active
+                                  ? "bg-card text-primary"
+                                  : "bg-secondary text-muted-foreground"
+                              )}
+                            >
+                              <Icon
+                                aria-hidden="true"
+                                className={cn(
+                                  "h-[18px] w-[18px]",
+                                  active && "stroke-[2.3]"
+                                )}
+                              />
+                            </span>
+                            <span
+                              className={cn(
+                                "line-clamp-2 text-[11.5px] leading-tight",
+                                active ? "font-semibold" : "font-medium"
+                              )}
+                            >
+                              {t(item.labelKey)}
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-border/60 overflow-hidden rounded-[14px] border border-border/80 bg-background/60">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = isNavItemActive(pathname, item);
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            aria-current={active ? "page" : undefined}
+                            onClick={() => closeMobileMenu()}
+                            className={cn(
+                              "touch-target flex min-h-[46px] items-center justify-between gap-3 px-3.5 py-2.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                              active
+                                ? "bg-[var(--accent-bg)] font-semibold text-primary"
+                                : "font-medium text-foreground active:bg-secondary"
+                            )}
+                          >
+                            <span className="flex min-w-0 items-center gap-3">
+                              <Icon
+                                aria-hidden="true"
+                                className={cn(
+                                  "h-[18px] w-[18px] shrink-0",
+                                  active
+                                    ? "text-primary"
+                                    : "text-muted-foreground"
+                                )}
+                              />
+                              <span className="truncate">{t(item.labelKey)}</span>
+                            </span>
+                            {active ? (
+                              <span
+                                aria-hidden="true"
+                                className="h-2 w-2 shrink-0 rounded-full bg-primary"
+                              />
+                            ) : (
+                              <ChevronRight
+                                aria-hidden="true"
+                                className="h-4 w-4 shrink-0 text-muted-foreground/60"
+                              />
+                            )}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
                 </section>
               ))}
             </div>
 
-            <div className="shrink-0 border-t border-border/70 bg-card px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+            <div className="shrink-0 rounded-b-[22px] border-t border-border/70 bg-card px-4 pb-3 pt-3">
               <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <Link href="/legal" onClick={() => closeMobileMenu()} className="font-semibold hover:text-foreground">
                   {t("common.legalDocs")}
@@ -576,9 +748,13 @@ export function DashboardNavShell({
 
       <nav
         aria-label={t("nav.mobileNav")}
-        className="fixed bottom-0 left-0 right-0 z-30 border-t border-border/80 bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden"
       >
-        <div className="grid grid-cols-5 px-1.5 pb-1 pt-1.5">
+        <div
+          aria-hidden="true"
+          className="mobile-nav-fade pointer-events-none absolute inset-x-0 bottom-0 h-[calc(132px+env(safe-area-inset-bottom))]"
+        />
+        <div className="pointer-events-auto relative flex max-w-full items-center gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_12px_32px_rgba(17,17,24,0.18)] backdrop-blur-xl dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
           {MOBILE_PRIMARY_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isNavItemActive(pathname, item);
@@ -587,29 +763,18 @@ export function DashboardNavShell({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className="touch-target flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(
+                  "flex h-11 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "gap-1.5 bg-[var(--accent-bg)] px-3 text-primary"
+                    : "w-11 text-muted-foreground hover:bg-secondary"
+                )}
               >
-                <span
-                  className={cn(
-                    "flex h-7 w-11 items-center justify-center rounded-full transition-colors",
-                    active
-                      ? "bg-[var(--accent-bg)] text-primary"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  <Icon
-                    aria-hidden="true"
-                    className={cn("h-[19px] w-[19px]", active && "stroke-[2.3]")}
-                  />
-                </span>
-                <span
-                  className={cn(
-                    "truncate",
-                    active
-                      ? "font-semibold text-primary"
-                      : "font-medium text-muted-foreground"
-                  )}
-                >
+                <Icon
+                  aria-hidden="true"
+                  className={cn("h-[18px] w-[18px] shrink-0", active && "stroke-[2.3]")}
+                />
+                <span className={cn(active ? "text-[12px] font-semibold" : "sr-only")}>
                   {t(item.labelKey)}
                 </span>
               </Link>
@@ -621,39 +786,19 @@ export function DashboardNavShell({
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-controls="mobile-nav-sheet"
             aria-expanded={mobileMenuOpen}
-            aria-label={t("nav.moreMenu")}
-            className="touch-target flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={mobileMenuOpen ? t("nav.closeMenu") : t("nav.moreMenu")}
+            className={cn(
+              "flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+              mobileMenuOpen || !isPrimaryMobileActive
+                ? "bg-primary text-primary-foreground"
+                : "bg-secondary text-foreground"
+            )}
           >
-            <span
-              className={cn(
-                "flex h-7 w-11 items-center justify-center rounded-full transition-colors",
-                mobileMenuOpen || !isPrimaryMobileActive
-                  ? "bg-[var(--accent-bg)] text-primary"
-                  : "text-muted-foreground"
-              )}
-            >
-              {mobileMenuOpen ? (
-                <X aria-hidden="true" className="h-[19px] w-[19px] stroke-[2.3]" />
-              ) : (
-                <LayoutGrid
-                  aria-hidden="true"
-                  className={cn(
-                    "h-[19px] w-[19px]",
-                    !isPrimaryMobileActive && "stroke-[2.3]"
-                  )}
-                />
-              )}
-            </span>
-            <span
-              className={cn(
-                "truncate",
-                mobileMenuOpen || !isPrimaryMobileActive
-                  ? "font-semibold text-primary"
-                  : "font-medium text-muted-foreground"
-              )}
-            >
-              {t("nav.menu")}
-            </span>
+            {mobileMenuOpen ? (
+              <X aria-hidden="true" className="h-[18px] w-[18px]" />
+            ) : (
+              <LayoutGrid aria-hidden="true" className="h-[18px] w-[18px]" />
+            )}
           </button>
         </div>
       </nav>

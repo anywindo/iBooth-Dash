@@ -542,6 +542,26 @@
   }
 }
 
+.mobile-nav-fade {
+  background: linear-gradient(
+    to top,
+    hsl(var(--background)) 0%,
+    hsl(var(--background) / 0.94) 26%,
+    hsl(var(--background) / 0.62) 58%,
+    hsl(var(--background) / 0) 100%
+  );
+}
+
+.mobile-header-fade {
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--background)) 0%,
+    hsl(var(--background) / 0.94) 26%,
+    hsl(var(--background) / 0.62) 58%,
+    hsl(var(--background) / 0) 100%
+  );
+}
+
 .mobile-backdrop-in {
   animation: mobileBackdropIn 180ms ease-out forwards;
 }

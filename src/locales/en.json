@@ -149,6 +149,7 @@
       "outputs": "Photo Output",
       "devices": "Devices",
       "kiosk": "Kiosk Mode",
+      "kioskShort": "Kiosk Mode",
       "terms": "Kiosk Terms",
       "branding": "Branding & Welcome",
       "templates": "Templates & Editor",
@@ -164,7 +165,10 @@
     "logoutAccount": "Log out of account",
     "mobileNav": "Mobile primary navigation",
     "moreMenu": "More menu",
-    "menu": "Menu"
+    "menu": "Menu",
+    "menuView": "Menu layout",
+    "gridView": "Grid view",
+    "listView": "List view"
   },
   "error": {
     "title": "Failed to Load Page",

@@ -149,6 +149,7 @@
       "outputs": "Output Foto",
       "devices": "Perangkat",
       "kiosk": "Mode Kiosk",
+      "kioskShort": "Mode Kiosk",
       "terms": "Syarat Kiosk",
       "branding": "Branding & Sambutan",
       "templates": "Template & Editor",
@@ -164,7 +165,10 @@
     "logoutAccount": "Keluar dari Akun",
     "mobileNav": "Navigasi utama mobile",
     "moreMenu": "Menu lainnya",
-    "menu": "Menu"
+    "menu": "Menu",
+    "menuView": "Tata letak menu",
+    "gridView": "Tampilan grid",
+    "listView": "Tampilan daftar"
   },
   "error": {
     "title": "Terjadi Kesalahan Memuat Halaman",
