@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authenticateKioskDevice } from "@/lib/apiAuth";
 import { validateSharedOutputPayload } from "@/lib/r2";
+import { recordCompletedSessionUsage } from "@/lib/usageLog";
 import type { SharedOutput } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -33,6 +34,13 @@ export async function POST(req: Request) {
 
     const payload = validated.data;
 
+    const { data: existingOutput } = await auth.admin
+      .from("shared_outputs")
+      .select("id")
+      .eq("tenant_id", auth.tenant.id)
+      .eq("session_id", payload.sessionId)
+      .maybeSingle<{ id: string }>();
+
     const { data: output, error } = await auth.admin
       .from("shared_outputs")
       .upsert(
@@ -62,6 +70,15 @@ export async function POST(req: Request) {
         { error: error?.message || "Gagal menyimpan data output" },
         { status: 500 }
       );
+    }
+
+    if (!existingOutput) {
+      await recordCompletedSessionUsage({
+        tenantId: auth.tenant.id,
+        deviceId: auth.device.id,
+        sessionId: payload.sessionId,
+        templateName: payload.templateName,
+      });
     }
 
     return NextResponse.json({ output }, { status: 201 });

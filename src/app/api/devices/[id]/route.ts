@@ -138,6 +138,23 @@ export async function PATCH(
     }
 
     const admin = createSupabaseAdminClient();
+    const { data: previous, error: previousErr } = await admin
+      .from("kiosk_devices")
+      .select("*")
+      .eq("id", id)
+      .eq("tenant_id", ctx.tenant.id)
+      .maybeSingle<KioskDevice>();
+
+    if (previousErr) {
+      return NextResponse.json({ error: previousErr.message }, { status: 500 });
+    }
+    if (!previous) {
+      return NextResponse.json(
+        { error: "Perangkat tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
     const { data: device, error } = await admin
       .from("kiosk_devices")
       .update(updates)
@@ -157,7 +174,10 @@ export async function PATCH(
     }
 
     const logEntries: UsageLogEntry[] = [];
-    if (body.operationMode !== undefined) {
+    if (
+      body.operationMode !== undefined &&
+      device.operation_mode !== previous.operation_mode
+    ) {
       logEntries.push({
         tenantId: ctx.tenant.id,
         deviceId: device.id,
@@ -166,10 +186,18 @@ export async function PATCH(
           device.operation_mode === "free_event"
             ? `${device.device_name} masuk Mode Event (Gratis)`
             : `${device.device_name} kembali ke Mode Berbayar (QRIS)`,
-        metadata: { operationMode: device.operation_mode },
+        metadata: {
+          summaryKey:
+            device.operation_mode === "free_event" ? "modeEvent" : "modePaid",
+          deviceName: device.device_name,
+          operationMode: device.operation_mode,
+        },
       });
     }
-    if (typeof body.maintenanceMode === "boolean") {
+    if (
+      typeof body.maintenanceMode === "boolean" &&
+      device.maintenance_mode !== previous.maintenance_mode
+    ) {
       logEntries.push({
         tenantId: ctx.tenant.id,
         deviceId: device.id,
@@ -177,12 +205,20 @@ export async function PATCH(
         summary: device.maintenance_mode
           ? `${device.device_name} masuk Mode Maintenance`
           : `${device.device_name} keluar dari Mode Maintenance`,
-        metadata: { maintenanceMode: device.maintenance_mode },
+        metadata: {
+          summaryKey: device.maintenance_mode
+            ? "maintenanceOn"
+            : "maintenanceOff",
+          deviceName: device.device_name,
+          maintenanceMode: device.maintenance_mode,
+        },
       });
     }
     if (
-      typeof body.paperCapacity === "number" ||
-      typeof body.printCount === "number"
+      (typeof body.paperCapacity === "number" &&
+        device.paper_capacity !== previous.paper_capacity) ||
+      (typeof body.printCount === "number" &&
+        device.print_count !== previous.print_count)
     ) {
       logEntries.push({
         tenantId: ctx.tenant.id,
@@ -190,6 +226,7 @@ export async function PATCH(
         eventType: "print",
         summary: `Counter kertas diperbarui (${device.print_count}/${device.paper_capacity} lbr)`,
         metadata: {
+          summaryKey: "paperCounter",
           printCount: device.print_count,
           paperCapacity: device.paper_capacity,
           paperRemaining:

@@ -7,6 +7,7 @@ import {
   resolveVerifiedMidtransStatus,
 } from "@/lib/midtrans";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { recordPaidTransactionUsage } from "@/lib/usageLog";
 import type { TenantPaymentConfig, Transaction } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -252,6 +253,10 @@ export async function POST(request: Request) {
 
     if (updateErr) {
       return NextResponse.json({ error: updateErr.message }, { status: 500 });
+    }
+
+    if (mappedStatus === "paid") {
+      await recordPaidTransactionUsage(tx);
     }
 
     return NextResponse.json({ ok: true, status: mappedStatus, verifiedVia });

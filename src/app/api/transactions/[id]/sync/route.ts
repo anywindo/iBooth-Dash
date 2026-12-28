@@ -6,6 +6,7 @@ import {
   fetchMidtransTransactionStatus,
   resolveVerifiedMidtransStatus,
 } from "@/lib/midtrans";
+import { recordPaidTransactionUsage } from "@/lib/usageLog";
 import type { TenantPaymentConfig, Transaction } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -99,6 +100,10 @@ export async function POST(
             .eq("status", "pending")
             .select("*")
             .maybeSingle<Transaction>();
+
+          if (updatedTx?.status === "paid") {
+            await recordPaidTransactionUsage(updatedTx);
+          }
 
           return NextResponse.json({
             transaction: updatedTx ?? tx,

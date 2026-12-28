@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authenticateKioskDevice } from "@/lib/apiAuth";
 import { checkSharedRateLimit } from "@/lib/rateLimit";
 import { boothPassExpiresAt, type BoothPassRecord } from "@/lib/boothPass";
+import { recordDeviceUsageLogOnce } from "@/lib/usageLog";
 import { evaluateVoucher, normalizeVoucherCode } from "@/lib/vouchers";
 import type { Voucher } from "@/types/database";
 
@@ -155,6 +156,23 @@ export async function POST(request: Request) {
         issuedBoothPassId = pass.id;
         issuedBoothPassExpiresAt = pass.expires_at;
       }
+
+      await recordDeviceUsageLogOnce(
+        {
+          tenantId: auth.tenant.id,
+          deviceId: auth.device.id,
+          eventType: "session",
+          summary: `Voucher ${voucher.code} digunakan`,
+          metadata: {
+            summaryKey: "voucherRedeemed",
+            voucherId: voucher.id,
+            voucherCode: voucher.code,
+            usedCount: nextUsedCount,
+            isFree: evaluation.isFree,
+          },
+        },
+        { voucherId: voucher.id, usedCount: nextUsedCount }
+      );
     }
 
     return NextResponse.json({

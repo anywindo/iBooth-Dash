@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
 import { localeToBcp47, type Locale } from "@/lib/i18n/config";
+import { formatUsageSummary } from "@/lib/usageLogFormat";
 import type {
   CommandStatus,
   CommandType,
@@ -205,6 +206,15 @@ function formatUsageDetail(
   if (typeof m.printerName === "string" && m.printerName) {
     parts.push(m.printerName);
   }
+  if (typeof m.templateName === "string" && m.templateName) {
+    parts.push(m.templateName);
+  }
+  if (typeof m.orderId === "string" && m.orderId) {
+    parts.push(m.orderId);
+  }
+  if (typeof m.voucherCode === "string" && m.voucherCode) {
+    parts.push(m.voucherCode);
+  }
   return parts.length > 0 ? parts.join(" · ") : "-";
 }
 
@@ -286,7 +296,7 @@ export function LogsManager({
           setUsageLogs((prev) =>
             prev.some((l) => l.id === added.id)
               ? prev
-              : [added, ...prev].slice(0, 150)
+              : [added, ...prev].slice(0, 250)
           );
         }
       )
@@ -304,7 +314,7 @@ export function LogsManager({
             setCommands((prev) =>
               prev.some((c) => c.id === added.id)
                 ? prev
-                : [added, ...prev].slice(0, 150)
+                : [added, ...prev].slice(0, 250)
             );
           } else if (payload.eventType === "UPDATE") {
             const updated = payload.new as DeviceCommand;
@@ -375,7 +385,9 @@ export function LogsManager({
       if (usageFilter !== "all" && log.event_type !== usageFilter) return false;
       if (q) {
         const devName = (deviceNameById.get(log.device_id) ?? "").toLowerCase();
+        const summary = formatUsageSummary(log, t).toLowerCase();
         if (
+          !summary.includes(q) &&
           !log.summary.toLowerCase().includes(q) &&
           !devName.includes(q) &&
           !log.event_type.toLowerCase().includes(q)
@@ -385,7 +397,7 @@ export function LogsManager({
       }
       return true;
     });
-  }, [usageLogs, deviceFilter, usageFilter, query, deviceNameById]);
+  }, [usageLogs, deviceFilter, usageFilter, query, deviceNameById, t]);
 
   const commandCounts = useMemo(() => {
     const counts: Record<CommandFilter, number> = {
@@ -495,7 +507,9 @@ export function LogsManager({
   const usageFilterPills: Array<{ value: UsageFilter; label: string }> = [
     { value: "all", label: t("logs.filterAll") },
     { value: "print", label: t("logs.eventPrint") },
+    { value: "session", label: t("logs.eventSession") },
     { value: "online", label: t("logs.eventOnline") },
+    { value: "offline", label: t("logs.eventOffline") },
     { value: "mode_change", label: t("logs.eventMode") },
     { value: "hardware_alert", label: t("logs.eventAlert") },
     { value: "heartbeat", label: t("logs.eventSnapshot") },
@@ -693,6 +707,7 @@ export function LogsManager({
                   const devName =
                     deviceNameById.get(log.device_id) ?? t("logs.kioskFallback");
                   const detail = formatUsageDetail(log.metadata, t);
+                  const summary = formatUsageSummary(log, t);
                   return (
                     <Card key={log.id}>
                       <CardContent className="space-y-2 p-4">
@@ -707,7 +722,7 @@ export function LogsManager({
                           </span>
                         </div>
                         <p className="text-sm font-semibold text-foreground">
-                          {log.summary}
+                          {summary}
                         </p>
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
                           <span>{devName}</span>
@@ -749,7 +764,7 @@ export function LogsManager({
                             {devName}
                           </TableCell>
                           <TableCell className="text-sm text-foreground">
-                            {log.summary}
+                            {formatUsageSummary(log, t)}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground tabular-nums">
                             {formatUsageDetail(log.metadata, t)}

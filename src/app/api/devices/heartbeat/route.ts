@@ -115,9 +115,8 @@ export async function POST(request: Request) {
       incomingPrintCount: body.printCount,
       editedSinceLastHeartbeat,
     });
-    if (nextPrintCount !== undefined) {
-      updates.print_count = nextPrintCount;
-    }
+    // print_count is applied separately with compare-and-swap so overlapping
+    // heartbeats cannot write duplicate print activity rows.
 
     const nextPaperCapacity = resolveHeartbeatPaperCapacity({
       currentPaperCapacity: auth.device.paper_capacity,
@@ -158,6 +157,24 @@ export async function POST(request: Request) {
       );
     }
 
+    let claimedPrintIncrease = false;
+    if (
+      nextPrintCount !== undefined &&
+      nextPrintCount !== auth.device.print_count
+    ) {
+      const { data: claimedPrintCount } = await auth.admin
+        .from("kiosk_devices")
+        .update({ print_count: nextPrintCount })
+        .eq("id", auth.device.id)
+        .eq("print_count", auth.device.print_count)
+        .select("print_count")
+        .maybeSingle<{ print_count: number }>();
+
+      claimedPrintIncrease = Boolean(
+        claimedPrintCount && nextPrintCount > auth.device.print_count
+      );
+    }
+
     const effectiveCamera =
       (updates.camera_status as string | undefined) ??
       auth.device.camera_status;
@@ -180,12 +197,27 @@ export async function POST(request: Request) {
     const usageEntries: UsageLogEntry[] = [];
     const wasOnline = isDeviceOnline(auth.device.last_seen_at);
     if (!wasOnline) {
+      if (auth.device.last_seen_at) {
+        usageEntries.push({
+          tenantId: auth.tenant.id,
+          deviceId: auth.device.id,
+          eventType: "offline",
+          summary: `${auth.device.device_name} terputus (offline)`,
+          metadata: {
+            summaryKey: "offline",
+            deviceName: auth.device.device_name,
+            lastSeenAt: auth.device.last_seen_at,
+          },
+        });
+      }
       usageEntries.push({
         tenantId: auth.tenant.id,
         deviceId: auth.device.id,
         eventType: "online",
         summary: `${auth.device.device_name} terhubung (online)`,
         metadata: {
+          summaryKey: "online",
+          deviceName: auth.device.device_name,
           appVersion:
             (updates.app_version as string | undefined) ??
             auth.device.app_version ??
@@ -198,7 +230,7 @@ export async function POST(request: Request) {
       });
     }
 
-    if (effectivePrintCount > auth.device.print_count) {
+    if (claimedPrintIncrease) {
       const printDelta = effectivePrintCount - auth.device.print_count;
       usageEntries.push({
         tenantId: auth.tenant.id,
@@ -206,6 +238,7 @@ export async function POST(request: Request) {
         eventType: "print",
         summary: `Mencetak ${printDelta} lembar (total counter: ${effectivePrintCount})`,
         metadata: {
+          summaryKey: "print",
           printDelta,
           printCount: effectivePrintCount,
           paperRemaining,
@@ -228,6 +261,17 @@ export async function POST(request: Request) {
       effectiveDisk != null &&
       effectiveDisk < 1024 &&
       (auth.device.disk_free_mb == null || auth.device.disk_free_mb >= 1024);
+    const camJustRecovered =
+      !badHwStatuses.has(effectiveCamera) &&
+      badHwStatuses.has(auth.device.camera_status);
+    const prnJustRecovered =
+      !badHwStatuses.has(effectivePrinter) &&
+      badHwStatuses.has(auth.device.printer_status);
+    const diskJustRecovered =
+      effectiveDisk != null &&
+      effectiveDisk >= 1024 &&
+      auth.device.disk_free_mb != null &&
+      auth.device.disk_free_mb < 1024;
 
     if (camJustBroke || prnJustBroke || diskJustLow) {
       const reasons: string[] = [];
@@ -240,9 +284,35 @@ export async function POST(request: Request) {
         eventType: "hardware_alert",
         summary: `Peringatan perangkat: ${reasons.join(", ")}`,
         metadata: {
+          summaryKey: "hardwareAlert",
           cameraStatus: effectiveCamera,
           printerStatus: effectivePrinter,
           diskFreeMb: effectiveDisk,
+          cameraChanged: camJustBroke,
+          printerChanged: prnJustBroke,
+          diskChanged: diskJustLow,
+        },
+      });
+    }
+
+    if (camJustRecovered || prnJustRecovered || diskJustRecovered) {
+      const reasons: string[] = [];
+      if (camJustRecovered) reasons.push(`Kamera: ${effectiveCamera}`);
+      if (prnJustRecovered) reasons.push(`Printer: ${effectivePrinter}`);
+      if (diskJustRecovered) reasons.push(`Disk tersisa ${effectiveDisk} MB`);
+      usageEntries.push({
+        tenantId: auth.tenant.id,
+        deviceId: auth.device.id,
+        eventType: "hardware_alert",
+        summary: `Perangkat pulih: ${reasons.join(", ")}`,
+        metadata: {
+          summaryKey: "hardwareRecovered",
+          cameraStatus: effectiveCamera,
+          printerStatus: effectivePrinter,
+          diskFreeMb: effectiveDisk,
+          cameraChanged: camJustRecovered,
+          printerChanged: prnJustRecovered,
+          diskChanged: diskJustRecovered,
         },
       });
     }
@@ -266,6 +336,7 @@ export async function POST(request: Request) {
           paperRemaining !== null ? `, sisa ~${paperRemaining} lbr` : ""
         })`,
         metadata: {
+          summaryKey: "heartbeat",
           printCount: effectivePrintCount,
           paperCapacity: effectivePaperCapacity,
           paperRemaining,

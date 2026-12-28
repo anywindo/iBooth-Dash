@@ -33,14 +33,14 @@ export default async function LogsPage() {
       .select("*")
       .eq("tenant_id", ctx.tenant.id)
       .order("created_at", { ascending: false })
-      .limit(100)
+      .limit(200)
       .returns<DeviceCommand[]>(),
     admin
       .from("device_usage_logs")
       .select("*")
       .eq("tenant_id", ctx.tenant.id)
       .order("created_at", { ascending: false })
-      .limit(100)
+      .limit(200)
       .returns<DeviceUsageLog[]>(),
   ]);
 

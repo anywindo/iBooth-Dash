@@ -5,6 +5,7 @@ import {
   fetchMidtransTransactionStatus,
   resolveVerifiedMidtransStatus,
 } from "@/lib/midtrans";
+import { recordPaidTransactionUsage } from "@/lib/usageLog";
 import type { TenantPaymentConfig, Transaction } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -123,6 +124,9 @@ export async function GET(request: Request) {
               if (updatedTx) {
                 currentStatus = updatedTx.status;
                 paidAt = updatedTx.paid_at;
+                if (updatedTx.status === "paid") {
+                  await recordPaidTransactionUsage(tx);
+                }
               }
             }
           }

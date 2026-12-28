@@ -7,6 +7,7 @@ import {
   type BoothPassRecord,
 } from "@/lib/boothPass";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { recordDeviceUsageLogOnce } from "@/lib/usageLog";
 import type { Transaction } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -130,6 +131,23 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
+
+    await recordDeviceUsageLogOnce(
+      {
+        tenantId: auth.tenant.id,
+        deviceId: auth.device.id,
+        eventType: "session",
+        summary: `${auth.device.device_name} memulai sesi foto`,
+        metadata: {
+          summaryKey: "sessionStarted",
+          deviceName: auth.device.device_name,
+          boothPassId: created.id,
+          source: created.source,
+          transactionId,
+        },
+      },
+      { boothPassId: created.id }
+    );
 
     return NextResponse.json({
       passId: created.id,
