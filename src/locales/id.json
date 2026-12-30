@@ -74,6 +74,12 @@
     "turnstileFailed": "Turnstile gagal dimuat (kode: {{code}}). Pastikan domain ini (mis. localhost) terdaftar di Allowed Hostnames Cloudflare Turnstile.",
     "reloadCaptcha": "Muat ulang verifikasi"
   },
+  "desktopVerify": {
+    "title": "Verifikasi bahwa ini Anda",
+    "subtitle": "Selesaikan pemeriksaan keamanan ini untuk melanjutkan di aplikasi desktop iBooth Dash.",
+    "invalid": "Tautan verifikasi ini tidak valid. Mulai lagi dari aplikasi desktop iBooth Dash.",
+    "returning": "Terverifikasi. Kembali ke aplikasi desktop iBooth Dash..."
+  },
   "reset": {
     "title": "Atur Ulang Password",
     "subtitle": "Masukkan password baru untuk akun iBooth Dash Anda.",

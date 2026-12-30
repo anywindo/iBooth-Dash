@@ -74,6 +74,12 @@
     "turnstileFailed": "Turnstile failed to load (code: {{code}}). Make sure this domain (e.g. localhost) is listed in Cloudflare Turnstile Allowed Hostnames.",
     "reloadCaptcha": "Reload verification"
   },
+  "desktopVerify": {
+    "title": "Verify it's you",
+    "subtitle": "Complete this security check to continue in the iBooth Dash desktop app.",
+    "invalid": "This verification link is invalid. Start again from the iBooth Dash desktop app.",
+    "returning": "Verified. Returning to the iBooth Dash desktop app..."
+  },
   "reset": {
     "title": "Reset Password",
     "subtitle": "Enter a new password for your iBooth Dash account.",
