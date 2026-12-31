@@ -1,15 +1,49 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
+import { GlassLayer } from "@/components/liquid-glass/glass-layer";
 import { cn } from "@/lib/utils";
 
 export function Sidebar({
   className,
   children,
+  glass = false,
   ...props
-}: React.HTMLAttributes<HTMLElement>) {
+}: React.HTMLAttributes<HTMLElement> & { glass?: boolean }) {
+  const [webgl2, setWebgl2] = React.useState(false);
+
+  React.useEffect(() => {
+    setWebgl2(document.documentElement.dataset.webgl2 === "on");
+  }, []);
+
+  if (glass && webgl2) {
+    return (
+      <aside
+        className={cn(
+          "sticky top-[84px] ml-3 flex h-[calc(100vh-96px)] flex-col",
+          className
+        )}
+        {...props}
+      >
+        <GlassCard className="flex h-full w-full flex-col rounded-[24px]">
+          <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto">
+            {children}
+          </div>
+        </GlassCard>
+      </aside>
+    );
+  }
+
   return (
     <aside
-      className={cn("flex flex-col bg-card", className)}
+      className={cn(
+        "flex flex-col bg-card",
+        glass &&
+          "sticky top-[60px] h-[calc(100vh-60px)] overflow-y-auto border-r border-border",
+        className
+      )}
       {...props}
     >
       {children}
@@ -53,23 +87,30 @@ export function SidebarHeader({
 export function SidebarGroup({
   className,
   title,
+  collapsed = false,
   children,
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & { title?: string }) {
+}: React.HTMLAttributes<HTMLDivElement> & {
+  title?: string;
+  collapsed?: boolean;
+}) {
   return (
     <div
       className={cn(
-        "border-b border-border/60 px-3 py-3 last:border-b-0",
+        "border-b border-border/60 last:border-b-0",
+        collapsed ? "px-2 py-2.5" : "px-3 py-3",
         className
       )}
       {...props}
     >
-      {title && (
+      {title && !collapsed && (
         <h2 className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">
           {title}
         </h2>
       )}
-      <div className="flex flex-col gap-0.5">{children}</div>
+      <div className={cn("flex flex-col", collapsed ? "items-center gap-1" : "gap-0.5")}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -80,6 +121,7 @@ export function SidebarItem({
   title,
   description,
   active = false,
+  collapsed = false,
   href,
   onClick,
 }: {
@@ -88,43 +130,75 @@ export function SidebarItem({
   title: string;
   description?: string;
   active?: boolean;
+  collapsed?: boolean;
   href?: string;
   onClick?: () => void;
 }) {
+  const [webgl2, setWebgl2] = React.useState(false);
+  const [hovered, setHovered] = React.useState(false);
+
+  React.useEffect(() => {
+    setWebgl2(document.documentElement.dataset.webgl2 === "on");
+  }, []);
+
+  const showGlass = webgl2 && (active || hovered);
+
   const classes = cn(
-    "flex min-h-[36px] w-full flex-col justify-center gap-1 rounded-full px-3 py-2 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+    "relative flex min-h-[36px] flex-col justify-center gap-1 rounded-full text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+    collapsed ? "h-10 w-10 items-center px-0 py-0" : "w-full px-3 py-2",
     active
       ? "ui-sidebar-item-active bg-(--accent-bg)"
-      : "hover:bg-secondary/80",
+      : !webgl2 && "hover:bg-secondary/80",
     className
   );
 
   const body = (
     <>
+      {showGlass && (
+        <GlassLayer
+          material={active ? "tinted" : "clear"}
+          surface="hybrid"
+          pull={false}
+        />
+      )}
       <span
         className={cn(
-          "flex items-center gap-2.5 text-[13.5px]",
+          "relative z-10 flex items-center text-[13.5px]",
+          collapsed ? "justify-center" : "gap-2.5",
           active ? "font-semibold text-primary" : "font-medium text-foreground"
         )}
       >
         {icon && <span className="hig-sidebar-icon">{icon}</span>}
-        <span>{title}</span>
+        {!collapsed && <span className="truncate">{title}</span>}
       </span>
-      {description && (
-        <span className="pl-[32px] text-xs leading-snug text-muted-foreground">
+      {description && !collapsed && (
+        <span className="relative z-10 pl-[32px] text-xs leading-snug text-muted-foreground">
           {description}
         </span>
       )}
     </>
   );
 
+  const interactionProps = webgl2
+    ? {
+        onMouseEnter: () => setHovered(true),
+        onMouseLeave: () => setHovered(false),
+        onFocus: () => setHovered(true),
+        onBlur: () => setHovered(false),
+        "data-glass-host": showGlass ? "" : undefined,
+      }
+    : {};
+
   if (href) {
     return (
       <Link
         href={href}
         onClick={onClick}
+        title={collapsed ? title : undefined}
+        aria-label={collapsed ? title : undefined}
         aria-current={active ? "page" : undefined}
         className={classes}
+        {...interactionProps}
       >
         {body}
       </Link>
@@ -132,7 +206,14 @@ export function SidebarItem({
   }
 
   return (
-    <button type="button" onClick={onClick} className={classes}>
+    <button
+      type="button"
+      onClick={onClick}
+      title={collapsed ? title : undefined}
+      aria-label={collapsed ? title : undefined}
+      className={classes}
+      {...interactionProps}
+    >
       {body}
     </button>
   );

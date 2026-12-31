@@ -1,19 +1,42 @@
+"use client";
+
 import * as React from "react";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { cn } from "@/lib/utils";
 
 const Card = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "rounded-[20px] border border-border bg-card text-card-foreground",
-      className
-    )}
-    {...props}
-  />
-));
+>(({ className, ...props }, ref) => {
+  const [webgl2, setWebgl2] = React.useState(false);
+
+  React.useEffect(() => {
+    setWebgl2(document.documentElement.dataset.webgl2 === "on");
+  }, []);
+
+  if (webgl2) {
+    return (
+      <GlassCard
+        className={cn(
+          "rounded-[20px] text-card-foreground",
+          className
+        )}
+        {...props}
+      />
+    );
+  }
+
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        "rounded-[20px] border border-border bg-card text-card-foreground",
+        className
+      )}
+      {...props}
+    />
+  );
+});
 Card.displayName = "Card";
 
 const CardHeader = React.forwardRef<

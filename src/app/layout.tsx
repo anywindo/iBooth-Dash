@@ -53,7 +53,7 @@ export default async function RootLayout({
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("ibooth_dash_theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.dataset.theme=t;var l=localStorage.getItem("${LANGUAGE_STORAGE_KEY}");if(l!=="en"&&l!=="id"){l="${locale}";}document.documentElement.lang=l;document.cookie="${LANGUAGE_COOKIE}="+l+";path=/;max-age=31536000;samesite=lax";}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("ibooth_dash_theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.dataset.theme=t;var w=localStorage.getItem("ibooth_dash_webgl2");document.documentElement.dataset.webgl2=w==="on"?"on":"off";var l=localStorage.getItem("${LANGUAGE_STORAGE_KEY}");if(l!=="en"&&l!=="id"){l="${locale}";}document.documentElement.lang=l;document.cookie="${LANGUAGE_COOKIE}="+l+";path=/;max-age=31536000;samesite=lax";}catch(e){}})();`,
           }}
         />
       </head>

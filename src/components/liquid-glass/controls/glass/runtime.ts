@@ -413,6 +413,9 @@ function setVec3(u: Vec3, hex: string) {
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2)
 
 async function createRuntime(first?: GlassViewSpec) {
+  if (typeof document === 'undefined' || document.documentElement.dataset.webgl2 !== 'on') {
+    throw new Error('WebGL2 is disabled')
+  }
   const glCanvas = document.createElement('canvas')
   // Every size it is given later has the browser make its drawing buffer anew, one side at a
   // time. So it is born as large as the control that asked for it, or, for a small one, with

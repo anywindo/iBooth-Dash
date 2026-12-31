@@ -205,6 +205,7 @@ let begun: Begun | null | undefined
 function begin(): Begun | null {
   if (begun !== undefined) return begun
   begun = null
+  if (typeof document === 'undefined' || document.documentElement.dataset.webgl2 !== 'on') return null
   const canvas = document.createElement('canvas')
   // (As small as it can be until a lean gives it its size.)
   canvas.width = canvas.height = 1

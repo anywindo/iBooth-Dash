@@ -335,6 +335,7 @@ let band: Band | null | undefined
 function bandOf(): Band | null {
   if (band !== undefined) return band
   band = null
+  if (typeof document === 'undefined' || document.documentElement.dataset.webgl2 !== 'on') return null
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: true, depth: false, stencil: false })
   if (!gl) return null

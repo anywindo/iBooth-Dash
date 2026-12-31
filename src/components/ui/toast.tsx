@@ -5,9 +5,17 @@ import { useT } from "@/components/i18n-provider";
 
 export type ToastType = "info" | "success" | "warning" | "error";
 
-function playSound() {
+const TOAST_SOUNDS: Record<ToastType, string> = {
+  info: "/sounds/notif.mp3",
+  success: "/sounds/success_notif.mp3",
+  warning: "/sounds/notif.mp3",
+  error: "/sounds/error_notif.mp3",
+};
+
+function playSound(type: ToastType) {
   try {
-    const audio = new Audio("/sounds/notif.mp3");
+    const audio = new Audio(TOAST_SOUNDS[type] ?? "/sounds/notif.mp3");
+    audio.volume = 0.3;
     audio.play().catch((err) => {
       console.warn("Toast sound play blocked by browser autoplay policy:", err);
     });
@@ -23,7 +31,7 @@ export function showToast(message: string, type: ToastType = "info") {
     if (shown.title === message) toast.dismiss(shown.id);
   }
   (toast[type] ?? toast.info)(message, { duration: 5000 });
-  playSound();
+  playSound(type);
 }
 
 export function hideToast() {

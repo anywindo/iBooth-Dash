@@ -296,7 +296,7 @@ export default function LoginPage() {
         {/* Auth Workspace (Mobile Header + Sheet / Desktop Centered Form) */}
         <section className="glass-backdrop relative flex flex-col">
           {/* Desktop Theme Toggle */}
-          <div className="absolute right-6 top-6 hidden items-center lg:flex">
+          <div className="absolute right-6 top-6 z-20 hidden items-center lg:flex">
             <PreferencesGroup />
           </div>
 
@@ -346,7 +346,7 @@ export default function LoginPage() {
           <div className="relative z-10 -mt-6 flex-1 rounded-t-[24px] bg-card px-5 pb-[calc(28px+env(safe-area-inset-bottom))] pt-6 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] lg:mt-0 lg:flex lg:flex-col lg:justify-center lg:rounded-none lg:bg-transparent lg:px-10 lg:py-10 lg:shadow-none">
             <div className="mx-auto w-full max-w-[420px]">
               {/* Desktop Heading */}
-              <div className="mb-6 hidden lg:block">
+              <div key={`heading-${mode}`} className="animate-login-tab mb-6 hidden lg:block">
                 <h1 className="text-[26px] font-extrabold tracking-[-0.03em] text-foreground">
                   {pageHeading}
                 </h1>
@@ -355,7 +355,7 @@ export default function LoginPage() {
                 </p>
               </div>
 
-              <div className="lg:rounded-[28px] lg:border lg:border-border/80 lg:bg-card lg:p-6 lg:shadow-xs">
+              <div>
                 {/* Mode Segmented Control or Back Link */}
                 {mode === "forgot" ? (
                   <Button
@@ -380,6 +380,7 @@ export default function LoginPage() {
                   />
                 )}
 
+                <div key={`panel-${mode}`} className="animate-login-tab">
                 {mode === "login" && (
                   <div
                     role="note"
@@ -618,6 +619,7 @@ export default function LoginPage() {
                   </Button>
                 </form>
                 </ControlRow>
+                </div>
 
                 {/* {mode !== "forgot" && (
                   <>

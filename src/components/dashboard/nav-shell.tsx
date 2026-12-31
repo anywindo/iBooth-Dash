@@ -18,6 +18,8 @@ import {
   Maximize2,
   MonitorSmartphone,
   Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
   ReceiptText,
   ScrollText,
   Store,
@@ -30,10 +32,10 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
+import { GlassLayer } from "@/components/liquid-glass/glass-layer";
 import {
   GlassButtonGroup,
   GlassButtonGroupItem,
-  GlassButtonGroupSeparator,
 } from "@/components/liquid-glass/glass-button-group";
 import {
   GlassMenu,
@@ -48,6 +50,7 @@ import { GlassTabBar } from "@/components/liquid-glass/glass-tab-bar";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { Button } from "@/components/ui/button";
 import { LanguageToggle } from "@/components/ui/language-toggle";
+import { WebGLToggle } from "@/components/ui/webgl-toggle";
 import { Select } from "@/components/ui/select";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
@@ -232,7 +235,38 @@ export function DashboardNavShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMenuView, setMobileMenuView] = useState<MobileMenuView>("grid");
   const [mobileHeaderHidden, setMobileHeaderHidden] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [webgl2, setWebgl2] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
   const [pendingTab, setPendingTab] = useState<string | null>(null);
+
+  useEffect(() => {
+    setWebgl2(document.documentElement.dataset.webgl2 === "on");
+    const mq = window.matchMedia("(min-width: 768px)");
+    setIsDesktop(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener("change", onChange);
+    try {
+      setSidebarCollapsed(
+        localStorage.getItem("ibooth_dash_sidebar_collapsed") === "true"
+      );
+    } catch {
+      // Ignore storage errors
+    }
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("ibooth_dash_sidebar_collapsed", String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
   const tabBarRef = useRef<HTMLElement>(null);
   const reselectRef = useRef(false);
   const closeSheetButtonRef = useRef<HTMLButtonElement>(null);
@@ -426,7 +460,10 @@ export function DashboardNavShell({
     <div className="flex min-h-screen flex-col bg-background">
       <header
         className={cn(
-          "pointer-events-none fixed inset-x-0 top-0 z-30 transition-transform duration-200 ease-out md:pointer-events-auto md:sticky md:h-[60px] md:translate-y-0 md:border-b md:border-border md:bg-card",
+          "pointer-events-none fixed inset-x-0 top-0 z-30 transition-transform duration-200 ease-out md:pointer-events-auto md:sticky md:translate-y-0",
+          webgl2
+            ? "md:h-[72px] md:bg-transparent"
+            : "md:h-[60px] md:border-b md:border-border md:bg-card",
           mobileHeaderHidden && "max-md:translate-y-[-120%]"
         )}
         inert={mobileHeaderHidden || undefined}
@@ -436,9 +473,35 @@ export function DashboardNavShell({
           aria-hidden="true"
           className="mobile-header-fade pointer-events-none absolute inset-x-0 top-0 h-[calc(124px+env(safe-area-inset-top))] md:hidden"
         />
-        <div className="relative px-3 pt-[max(10px,env(safe-area-inset-top))] md:h-full md:p-0">
-          <div className="pointer-events-auto flex h-14 items-center justify-between gap-2.5 rounded-full border border-border/80 bg-card/95 pl-3 pr-2 shadow-[0_12px_32px_rgba(17,17,24,0.14)] backdrop-blur-xl dark:shadow-[0_12px_32px_rgba(0,0,0,0.4)] md:h-full md:rounded-none md:border-0 md:bg-transparent md:px-0 md:shadow-none md:backdrop-blur-none">
-            <div className="flex h-full min-w-0 flex-1 items-center gap-2.5 md:w-[260px] md:flex-none md:shrink-0 md:gap-3 md:border-r md:border-border md:px-4">
+        <div
+          className={cn(
+            "relative px-3 pt-[max(10px,env(safe-area-inset-top))] md:h-full",
+            webgl2 ? "md:px-3 md:pt-3" : "md:p-0"
+          )}
+        >
+          <div
+            data-glass-host={webgl2 && !isDesktop ? "" : undefined}
+            className={cn(
+              "pointer-events-auto flex h-14 items-center justify-between gap-2.5 rounded-full border border-border/80 bg-card/95 pl-3 pr-2 shadow-[0_12px_32px_rgba(17,17,24,0.14)] backdrop-blur-xl dark:shadow-[0_12px_32px_rgba(0,0,0,0.4)]",
+              webgl2
+                ? "md:h-[60px] md:gap-3 md:rounded-none md:border-0 md:bg-transparent md:px-0 md:shadow-none md:backdrop-blur-none"
+                : "md:h-full md:rounded-none md:border-0 md:bg-transparent md:px-0 md:shadow-none md:backdrop-blur-none"
+            )}
+          >
+            {webgl2 && !isDesktop && <GlassLayer surface="frosted" swell={false} />}
+            <div
+              data-glass-host={webgl2 && isDesktop ? "" : undefined}
+              className={cn(
+                "flex h-full min-w-0 flex-1 items-center gap-2.5 md:flex-none md:shrink-0 md:transition-[width] md:duration-200 md:ease-out",
+                webgl2
+                  ? "md:rounded-[24px]"
+                  : "md:border-r md:border-border",
+                sidebarCollapsed
+                  ? "md:w-[72px] md:justify-center md:px-0"
+                  : "md:w-[260px] md:gap-3 md:px-4"
+              )}
+            >
+              {webgl2 && isDesktop && <GlassLayer surface="frosted" swell={false} />}
               <Link
                 href="/dashboard"
                 aria-label={t("nav.overviewAria")}
@@ -451,20 +514,22 @@ export function DashboardNavShell({
                   aria-hidden="true"
                   className="h-8 w-8 rounded-[9px] object-contain md:h-[30px] md:w-[30px] md:rounded-[8px]"
                 />
-                <span className="hidden items-center md:inline-flex">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/ibootlogo-cb.png"
-                    alt="iBooth"
-                    className="h-6 w-auto dark:hidden"
-                  />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/ibootlogo-w.png"
-                    alt="iBooth"
-                    className="hidden h-6 w-auto dark:block"
-                  />
-                </span>
+                {!sidebarCollapsed && (
+                  <span className="hidden items-center md:inline-flex">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/ibootlogo-cb.png"
+                      alt="iBooth"
+                      className="h-6 w-auto dark:hidden"
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/ibootlogo-w.png"
+                      alt="iBooth"
+                      className="hidden h-6 w-auto dark:block"
+                    />
+                  </span>
+                )}
               </Link>
 
               <div className="flex min-w-0 flex-col md:hidden">
@@ -477,44 +542,53 @@ export function DashboardNavShell({
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center justify-between gap-3 md:min-w-0 md:flex-1 md:px-6">
-              <div className="hidden min-w-0 flex-col md:flex">
-                <span className="truncate text-[15px] font-extrabold leading-tight tracking-[-0.02em] text-foreground">
-                  {activePageTitle}
-                </span>
-                <span className="truncate text-xs leading-tight text-muted-foreground">
-                  {activeGroupTitle}
-                </span>
+            <div
+              data-glass-host={webgl2 && isDesktop ? "" : undefined}
+              className={cn(
+                "flex shrink-0 items-center justify-between gap-3 md:h-full md:min-w-0 md:flex-1",
+                webgl2 ? "md:rounded-[24px] md:pl-3 md:pr-3" : "md:pl-3 md:pr-6"
+              )}
+            >
+              {webgl2 && isDesktop && <GlassLayer surface="frosted" swell={false} />}
+              <div className="hidden min-w-0 items-center gap-3 md:flex">
+                <GlassButton
+                  size="md"
+                  onClick={toggleSidebar}
+                  aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  icon={sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+                  className="w-10 shrink-0 !px-0"
+                />
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate text-[15px] font-extrabold leading-tight tracking-[-0.02em] text-foreground">
+                    {activePageTitle}
+                  </span>
+                  <span className="truncate text-xs leading-tight text-muted-foreground">
+                    {activeGroupTitle}
+                  </span>
+                </div>
               </div>
 
-              <div className="ml-auto flex shrink-0 items-center gap-3">
+              <div className="ml-auto flex shrink-0 items-center gap-2.5">
                 {!hasTenants && (
                   <span className="hidden truncate text-sm font-bold tracking-tight text-foreground md:inline">
                     {merchantName}
                   </span>
                 )}
-                <GlassMenu>
-                  <GlassButtonGroup aria-label={t("common.preferences")}>
-                    {hasTenants && (
-                      <>
-                        <GlassMenuTrigger asChild>
-                          <GlassButtonGroupItem
-                            aria-label={t("nav.selectTenant")}
-                            disabled={switching}
-                            className="max-md:!hidden"
-                          >
-                            <span className="max-w-[200px] truncate">{merchantName}</span>
-                            <ChevronDown aria-hidden="true" />
-                          </GlassButtonGroupItem>
-                        </GlassMenuTrigger>
-                        <GlassButtonGroupSeparator className="max-md:hidden" />
-                      </>
-                    )}
-                    <LanguageToggle grouped />
-                    <ThemeToggle grouped />
-                  </GlassButtonGroup>
-                  {hasTenants && (
-                    <GlassMenuContent align="end">
+                {hasTenants && (
+                  <GlassMenu opening="stretch">
+                    <GlassButtonGroup aria-label={t("nav.selectTenant")} className="max-md:!hidden">
+                      <GlassMenuTrigger asChild>
+                        <GlassButtonGroupItem
+                          aria-label={t("nav.selectTenant")}
+                          disabled={switching}
+                        >
+                          <span className="max-w-[200px] truncate">{merchantName}</span>
+                          <ChevronDown aria-hidden="true" />
+                        </GlassButtonGroupItem>
+                      </GlassMenuTrigger>
+                    </GlassButtonGroup>
+                    <GlassMenuContent align="end" className="text-foreground">
                       <GlassMenuGroup>
                         <GlassMenuLabel>{t("nav.selectTenant")}</GlassMenuLabel>
                         <GlassMenuRadioGroup
@@ -531,8 +605,13 @@ export function DashboardNavShell({
                         </GlassMenuRadioGroup>
                       </GlassMenuGroup>
                     </GlassMenuContent>
-                  )}
-                </GlassMenu>
+                  </GlassMenu>
+                )}
+                <GlassButtonGroup aria-label={t("common.preferences")}>
+                  <WebGLToggle grouped />
+                  <LanguageToggle grouped />
+                  <ThemeToggle grouped />
+                </GlassButtonGroup>
               </div>
             </div>
           </div>
@@ -540,11 +619,18 @@ export function DashboardNavShell({
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <Sidebar className="sticky top-[60px] hidden h-[calc(100vh-60px)] w-[260px] shrink-0 overflow-y-auto border-r border-border md:flex">
+        <Sidebar
+          glass
+          className={cn(
+            "hidden shrink-0 transition-[width] duration-200 ease-out md:flex",
+            sidebarCollapsed ? "w-[72px]" : "w-[260px]"
+          )}
+        >
           {NAV_GROUPS.map((group, idx) => (
             <SidebarGroup
               key={group.id}
               title={t(group.titleKey)}
+              collapsed={sidebarCollapsed}
               className={idx === NAV_GROUPS.length - 1 ? "flex-1" : undefined}
             >
               {group.items.map((item) => {
@@ -555,26 +641,40 @@ export function DashboardNavShell({
                     href={item.href}
                     title={t(item.labelKey)}
                     active={isNavItemActive(pathname, item)}
+                    collapsed={sidebarCollapsed}
                     icon={<Icon className="h-[17px] w-[17px]" />}
                   />
                 );
               })}
             </SidebarGroup>
           ))}
-          <div className="mt-auto border-t border-border/70 px-3 py-3">
-            <Button variant="outline" onClick={handleLogout} className="w-full">
+          <div
+            className={cn(
+              "mt-auto border-t border-border/70 py-3",
+              sidebarCollapsed ? "flex flex-col items-center px-2" : "px-3"
+            )}
+          >
+            <Button
+              variant="outline"
+              onClick={handleLogout}
+              title={sidebarCollapsed ? t("common.logout") : undefined}
+              aria-label={sidebarCollapsed ? t("common.logout") : undefined}
+              className={sidebarCollapsed ? "h-10 w-10 !px-0" : "w-full"}
+            >
               <LogOut aria-hidden="true" />
-              {t("common.logout")}
+              {!sidebarCollapsed && t("common.logout")}
             </Button>
-            <div className="px-2.5 pt-2 text-[11px] leading-relaxed text-muted-foreground">
-              <Link href="/legal" className="font-semibold hover:text-foreground">
-                {t("common.legalDocs")}
-              </Link>
-              <span aria-hidden="true"> · </span>
-              <Link href="/legal/privacy" className="hover:text-foreground">
-                {t("common.privacyShort")}
-              </Link>
-            </div>
+            {!sidebarCollapsed && (
+              <div className="px-2.5 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+                <Link href="/legal" className="font-semibold hover:text-foreground">
+                  {t("common.legalDocs")}
+                </Link>
+                <span aria-hidden="true"> · </span>
+                <Link href="/legal/privacy" className="hover:text-foreground">
+                  {t("common.privacyShort")}
+                </Link>
+              </div>
+            )}
           </div>
         </Sidebar>
 
