@@ -24,7 +24,17 @@
     "cookiesShort": "Cookie",
     "or": "atau",
     "email": "Email",
-    "password": "Password"
+    "password": "Password",
+    "clear": "Hapus",
+    "clearAll": "Hapus semua",
+    "showLess": "Ringkas",
+    "notifications": "Notifikasi",
+    "preferences": "Bahasa dan tema",
+    "pagination": "Navigasi halaman",
+    "moreActions": "Aksi lainnya",
+    "filters": "Filter",
+    "actions": "Aksi",
+    "viewMode": "Tampilan"
   },
   "meta": {
     "title": "iBooth Dash — Kontrol Kiosk & Pembayaran",

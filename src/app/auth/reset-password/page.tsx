@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LanguageToggle } from "@/components/ui/language-toggle";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { PreferencesGroup } from "@/components/ui/preferences-group";
+import { ControlRow } from "@/components/ui/glass-context";
 import { showToast } from "@/components/ui/toast";
 
 export default function ResetPasswordPage() {
@@ -59,10 +59,9 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
+    <main className="relative flex min-h-screen flex-col items-center justify-center glass-backdrop px-4 py-10">
       <div className="absolute right-4 top-4 flex items-center gap-1 sm:right-8 sm:top-6">
-        <LanguageToggle />
-        <ThemeToggle />
+        <PreferencesGroup />
       </div>
 
       <div className="w-full max-w-md">
@@ -81,6 +80,7 @@ export default function ResetPasswordPage() {
             <CardDescription>{t("reset.subtitle")}</CardDescription>
           </CardHeader>
           <CardContent className="p-5 pt-5">
+            <ControlRow size="lg">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="newPassword">{t("reset.newPassword")}</Label>
@@ -116,6 +116,7 @@ export default function ResetPasswordPage() {
                 {loading ? t("reset.saving") : t("reset.save")}
               </Button>
             </form>
+            </ControlRow>
 
             <div className="mt-4 text-center text-xs text-muted-foreground">
               <Link

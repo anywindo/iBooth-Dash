@@ -1,11 +1,15 @@
 "use client";
 
+import { ControlRow } from "@/components/ui/glass-context";
+import { ActionGroup } from "@/components/ui/action-group";
+import { Checkbox } from "@/components/ui/checkbox";
+import { HigSegmented } from "@/components/ui/hig-settings";
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  ChevronDown,
   Cloud,
   Copy,
   Globe,
@@ -66,7 +70,7 @@ function TemplateCardPreview({
   return (
     <div className="relative flex h-48 w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-secondary/70 p-3">
       <div
-        className="relative max-h-full max-w-full overflow-hidden rounded shadow-sm"
+        className="relative max-h-full max-w-full overflow-hidden rounded shadow-xs"
         style={{
           aspectRatio: `${safeW} / ${safeH}`,
           height: safeH >= safeW ? "100%" : "auto",
@@ -439,23 +443,22 @@ export function TemplatesManager({
 
       <Card>
         <CardContent className="flex flex-col gap-3.5 p-4">
+          <ControlRow size="lg">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative min-w-[200px] flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("templates.searchPlaceholder")}
-                className="pl-9"
+                start={<Search aria-hidden="true" />}
               />
             </div>
 
             <div className="relative sm:w-56">
-              <select
+              <Select
                 aria-label={t("templates.filterAria")}
                 value={presetFilter}
                 onChange={(e) => setPresetFilter(e.target.value)}
-                className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="all">{t("templates.allSizes")}</option>
                 {CANVAS_PRESETS.map((p) => (
@@ -463,31 +466,22 @@ export function TemplatesManager({
                     {t(p.nameKey)}
                   </option>
                 ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              />
+              </Select>
             </div>
           </div>
+          </ControlRow>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setTab("local")}
-                className={`touch-filter-pill ${tab === "local" ? "is-active" : ""}`}
-              >
-                {t("templates.tabLocal", { count: localTemplates.length })}
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("cloud")}
-                className={`touch-filter-pill ${tab === "cloud" ? "is-active" : ""}`}
-              >
-                {t("templates.tabCloud", { count: cloudTemplates.length })}
-              </button>
-            </div>
+            <HigSegmented<TabMode>
+              ariaLabel={t("nav.items.templates")}
+              size="md"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "local", label: t("templates.tabLocal", { count: localTemplates.length }) },
+                { value: "cloud", label: t("templates.tabCloud", { count: cloudTemplates.length }) },
+              ]}
+            />
 
             <div className="flex flex-wrap items-center gap-2">
               {tab === "local" && (
@@ -497,7 +491,7 @@ export function TemplatesManager({
                   size="sm"
                   disabled={syncingAll || devices.length === 0}
                   onClick={() => void handleSyncDevices()}
-                  className="h-10 shrink-0 rounded-[10px] px-3.5"
+                  className="shrink-0"
                 >
                   <RefreshCw
                     className={`h-4 w-4 ${syncingAll ? "animate-spin" : ""}`}
@@ -508,7 +502,7 @@ export function TemplatesManager({
               <Button
                 asChild
                 size="sm"
-                className="h-10 shrink-0 rounded-[10px] px-4"
+                className="shrink-0"
               >
                 <Link href={`/dashboard/templates/editor?scope=${tab}&new=1`}>
                   <Plus className="h-4 w-4" />
@@ -577,6 +571,8 @@ export function TemplatesManager({
                         <Button
                           size="sm"
                           variant="outline"
+                          aria-label={`${t("templates.syncBothWays")}: ${device.device_name}`}
+                          title={t("templates.syncBothWays")}
                           disabled={syncingDeviceId === device.id}
                           onClick={() => void handleSyncDevices([device.id])}
                         >
@@ -606,7 +602,7 @@ export function TemplatesManager({
                     {t("templates.emptyLocalDesc")}
                   </p>
                 </div>
-                <Button asChild size="sm" className="h-10 rounded-[10px] px-4">
+                <Button asChild size="sm">
                   <Link href="/dashboard/templates/editor?scope=local&new=1">
                     <Plus className="h-4 w-4" />
                     {t("templates.createLocal")}
@@ -663,7 +659,7 @@ export function TemplatesManager({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
                         <Button asChild size="sm" className="flex-1">
                           <Link
                             href={`/dashboard/templates/editor?scope=local&id=${encodeURIComponent(
@@ -674,47 +670,37 @@ export function TemplatesManager({
                             {t("templates.edit")}
                           </Link>
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title={t("templates.targetTitleAttr")}
-                          onClick={() => openTargetModal(tpl)}
-                        >
-                          <Settings2 className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title={t("templates.duplicateTitle")}
-                          disabled={busyId === tpl.id}
-                          onClick={() => void handleDuplicateLocal(tpl)}
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title={t("templates.publishTitle")}
-                          disabled={busyId === tpl.id}
-                          onClick={() => void handlePublishToCloud(tpl)}
-                        >
-                          <UploadCloud className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title={t("templates.deleteTitle")}
-                          className="text-destructive hover:text-destructive"
-                          onClick={() =>
-                            setDeleteTarget({
-                              scope: "local",
-                              id: tpl.id,
-                              name: tpl.name,
-                            })
-                          }
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <ActionGroup
+                          label={`${t("common.actions")}: ${tpl.name}`}
+                          actions={[
+                            {
+                              label: t("templates.targetTitleAttr"),
+                              icon: <Settings2 aria-hidden="true" />,
+                              onSelect: () => openTargetModal(tpl),
+                            },
+                          ]}
+                          more={[
+                            {
+                              label: t("templates.duplicateTitle"),
+                              icon: <Copy aria-hidden="true" />,
+                              disabled: busyId === tpl.id,
+                              onSelect: () => void handleDuplicateLocal(tpl),
+                            },
+                            {
+                              label: t("templates.publishTitle"),
+                              icon: <UploadCloud aria-hidden="true" />,
+                              disabled: busyId === tpl.id,
+                              onSelect: () => void handlePublishToCloud(tpl),
+                            },
+                            {
+                              label: t("templates.deleteTitle"),
+                              icon: <Trash2 aria-hidden="true" />,
+                              destructive: true,
+                              onSelect: () =>
+                                setDeleteTarget({ scope: "local", id: tpl.id, name: tpl.name }),
+                            },
+                          ]}
+                        />
                       </div>
                     </CardContent>
                   </Card>
@@ -746,7 +732,7 @@ export function TemplatesManager({
                     {t("templates.emptyCloudDesc")}
                   </p>
                 </div>
-                <Button asChild size="sm" className="h-10 rounded-[10px] px-4">
+                <Button asChild size="sm">
                   <Link href="/dashboard/templates/editor?scope=cloud&new=1">
                     <Plus className="h-4 w-4" />
                     {t("templates.createCloud")}
@@ -788,7 +774,7 @@ export function TemplatesManager({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
                         <Button asChild size="sm" className="flex-1">
                           <Link
                             href={`/dashboard/templates/editor?scope=cloud&id=${encodeURIComponent(
@@ -810,9 +796,8 @@ export function TemplatesManager({
                         </Button>
                         <Button
                           size="sm"
-                          variant="outline"
+                          variant="dangerOutline"
                           title={t("templates.deleteCloudTitle")}
-                          className="text-destructive hover:text-destructive"
                           onClick={() =>
                             setDeleteTarget({
                               scope: "cloud",
@@ -851,35 +836,30 @@ export function TemplatesManager({
           </DialogHeader>
 
           <div className="space-y-4 py-2">
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-              <input
-                type="checkbox"
-                checked={targetIsActive}
-                onChange={(e) => setTargetIsActive(e.target.checked)}
-              />
-              <span>{t("templates.activeInCatalog")}</span>
-            </label>
+            <Checkbox
+              checked={targetIsActive}
+              onCheckedChange={setTargetIsActive}
+              className="items-center text-sm font-semibold"
+            >
+              {t("templates.activeInCatalog")}
+            </Checkbox>
 
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-muted-foreground">
                 {t("templates.distributionMode")}
               </label>
               <div className="relative">
-                <select
+                <Select
+                  aria-label={t("templates.distributionMode")}
                   value={targetSyncMode}
                   onChange={(e) =>
                     setTargetSyncMode(e.target.value as TemplateSyncMode)
                   }
-                  className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="all">{t("templates.modeAll")}</option>
                   <option value="selected">{t("templates.modeSelected")}</option>
                   <option value="none">{t("templates.modeNone")}</option>
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                />
+                </Select>
               </div>
             </div>
 
@@ -891,23 +871,20 @@ export function TemplatesManager({
                   </p>
                 ) : (
                   devices.map((d) => (
-                    <label
+                    <Checkbox
                       key={d.id}
-                      className="flex cursor-pointer items-center gap-2 text-sm"
+                      checked={targetDeviceIds.includes(d.id)}
+                      onCheckedChange={() =>
+                        setTargetDeviceIds((prev) =>
+                          prev.includes(d.id)
+                            ? prev.filter((id) => id !== d.id)
+                            : [...prev, d.id]
+                        )
+                      }
+                      className="items-center text-sm"
                     >
-                      <input
-                        type="checkbox"
-                        checked={targetDeviceIds.includes(d.id)}
-                        onChange={() =>
-                          setTargetDeviceIds((prev) =>
-                            prev.includes(d.id)
-                              ? prev.filter((id) => id !== d.id)
-                              : [...prev, d.id]
-                          )
-                        }
-                      />
-                      <span>{d.device_name}</span>
-                    </label>
+                      {d.device_name}
+                    </Checkbox>
                   ))
                 )}
               </div>

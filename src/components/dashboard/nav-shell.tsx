@@ -29,7 +29,26 @@ import {
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from "@/components/liquid-glass/glass-button-group";
+import {
+  GlassMenu,
+  GlassMenuContent,
+  GlassMenuGroup,
+  GlassMenuLabel,
+  GlassMenuRadioGroup,
+  GlassMenuRadioItem,
+  GlassMenuTrigger,
+} from "@/components/liquid-glass/glass-menu";
+import { GlassTabBar } from "@/components/liquid-glass/glass-tab-bar";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
+import { Button } from "@/components/ui/button";
 import { LanguageToggle } from "@/components/ui/language-toggle";
+import { Select } from "@/components/ui/select";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
   Sidebar,
@@ -46,6 +65,7 @@ interface NavItem {
 
 type MobileMenuView = "grid" | "list";
 
+const MENU_TAB = "menu";
 const MOBILE_MENU_VIEW_KEY = "ibooth_dash_mobile_menu_view";
 
 interface NavGroup {
@@ -212,7 +232,9 @@ export function DashboardNavShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMenuView, setMobileMenuView] = useState<MobileMenuView>("grid");
   const [mobileHeaderHidden, setMobileHeaderHidden] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const tabBarRef = useRef<HTMLElement>(null);
+  const reselectRef = useRef(false);
   const closeSheetButtonRef = useRef<HTMLButtonElement>(null);
   const lastScrollYRef = useRef(0);
   const mobileHeaderHiddenRef = useRef(false);
@@ -228,7 +250,9 @@ export function DashboardNavShell({
       setMobileMenuOpen(false);
       if (restoreFocus) {
         requestAnimationFrame(() => {
-          menuButtonRef.current?.focus();
+          tabBarRef.current
+            ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+            ?.focus();
         });
       }
     },
@@ -262,6 +286,7 @@ export function DashboardNavShell({
 
   useEffect(() => {
     setMobileMenuOpen(false);
+    setPendingTab(null);
     setHeaderHidden(false);
     lastScrollYRef.current = window.scrollY;
   }, [pathname, setHeaderHidden]);
@@ -312,15 +337,16 @@ export function DashboardNavShell({
       closeSheetButtonRef.current?.focus();
     });
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      // Escape inside an open select closes that list alone.
+      if (e.key === "Escape" && !document.querySelector("[data-glass-popup][data-open]")) {
         closeMobileMenu({ restoreFocus: true });
       }
     }
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       cancelAnimationFrame(rafId);
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [mobileMenuOpen, closeMobileMenu]);
 
@@ -334,9 +360,37 @@ export function DashboardNavShell({
       break;
     }
   }
-  const isPrimaryMobileActive = MOBILE_PRIMARY_ITEMS.some((item) =>
-    isNavItemActive(pathname, item)
-  );
+  const routeTab =
+    MOBILE_PRIMARY_ITEMS.find((item) => isNavItemActive(pathname, item))?.href ??
+    MENU_TAB;
+  const activeTab = mobileMenuOpen ? MENU_TAB : (pendingTab ?? routeTab);
+  const hasTenants = tenants.length > 1 && Boolean(activeTenantId);
+
+  function selectTab(next: string) {
+    if (next === MENU_TAB) {
+      setMobileMenuOpen(true);
+      return;
+    }
+    setMobileMenuOpen(false);
+    if (next === routeTab) return;
+    setPendingTab(next);
+    router.push(next);
+  }
+
+  /** The tab bar only reports a change, so pressing the chosen Menu tab again is caught here. */
+  function isMenuReselect(target: EventTarget) {
+    const tab = (target as HTMLElement).closest('[role="tab"]');
+    return (
+      activeTab === MENU_TAB &&
+      tab !== null &&
+      tab.getAttribute("aria-selected") === "true"
+    );
+  }
+
+  function toggleMobileMenu() {
+    if (mobileMenuOpen) closeMobileMenu();
+    else setMobileMenuOpen(true);
+  }
 
   async function handleSwitchTenant(nextTenantId: string) {
     if (!nextTenantId || nextTenantId === selectedTenantId) return;
@@ -373,7 +427,7 @@ export function DashboardNavShell({
       <header
         className={cn(
           "pointer-events-none fixed inset-x-0 top-0 z-30 transition-transform duration-200 ease-out md:pointer-events-auto md:sticky md:h-[60px] md:translate-y-0 md:border-b md:border-border md:bg-card",
-          mobileHeaderHidden && "max-md:-translate-y-[120%]"
+          mobileHeaderHidden && "max-md:translate-y-[-120%]"
         )}
         inert={mobileHeaderHidden || undefined}
         onFocusCapture={() => setHeaderHidden(false)}
@@ -383,12 +437,12 @@ export function DashboardNavShell({
           className="mobile-header-fade pointer-events-none absolute inset-x-0 top-0 h-[calc(124px+env(safe-area-inset-top))] md:hidden"
         />
         <div className="relative px-3 pt-[max(10px,env(safe-area-inset-top))] md:h-full md:p-0">
-          <div className="pointer-events-auto flex h-14 items-center justify-between gap-2.5 rounded-full border border-border/80 bg-card/95 px-3 shadow-[0_12px_32px_rgba(17,17,24,0.14)] backdrop-blur-xl dark:shadow-[0_12px_32px_rgba(0,0,0,0.4)] md:h-full md:rounded-none md:border-0 md:bg-transparent md:px-0 md:shadow-none md:backdrop-blur-none">
+          <div className="pointer-events-auto flex h-14 items-center justify-between gap-2.5 rounded-full border border-border/80 bg-card/95 pl-3 pr-2 shadow-[0_12px_32px_rgba(17,17,24,0.14)] backdrop-blur-xl dark:shadow-[0_12px_32px_rgba(0,0,0,0.4)] md:h-full md:rounded-none md:border-0 md:bg-transparent md:px-0 md:shadow-none md:backdrop-blur-none">
             <div className="flex h-full min-w-0 flex-1 items-center gap-2.5 md:w-[260px] md:flex-none md:shrink-0 md:gap-3 md:border-r md:border-border md:px-4">
               <Link
                 href="/dashboard"
                 aria-label={t("nav.overviewAria")}
-                className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -433,36 +487,52 @@ export function DashboardNavShell({
                 </span>
               </div>
 
-              <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
-                <div className="hidden min-w-0 items-center gap-2 md:flex">
-                  {tenants.length > 1 && activeTenantId ? (
-                    <div className="relative">
-                      <select
-                        aria-label={t("nav.selectTenant")}
-                        value={selectedTenantId}
-                        disabled={switching}
-                        onChange={(e) => handleSwitchTenant(e.target.value)}
-                        className="h-10 max-w-[240px] cursor-pointer appearance-none truncate rounded-[10px] border border-input bg-card pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {tenants.map((tenant) => (
-                          <option key={tenant.id} value={tenant.id}>
-                            {tenant.name} ({tenant.role})
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                      />
-                    </div>
-                  ) : (
-                    <span className="truncate text-sm font-bold tracking-tight text-foreground">
-                      {merchantName}
-                    </span>
+              <div className="ml-auto flex shrink-0 items-center gap-3">
+                {!hasTenants && (
+                  <span className="hidden truncate text-sm font-bold tracking-tight text-foreground md:inline">
+                    {merchantName}
+                  </span>
+                )}
+                <GlassMenu>
+                  <GlassButtonGroup aria-label={t("common.preferences")}>
+                    {hasTenants && (
+                      <>
+                        <GlassMenuTrigger asChild>
+                          <GlassButtonGroupItem
+                            aria-label={t("nav.selectTenant")}
+                            disabled={switching}
+                            className="max-md:!hidden"
+                          >
+                            <span className="max-w-[200px] truncate">{merchantName}</span>
+                            <ChevronDown aria-hidden="true" />
+                          </GlassButtonGroupItem>
+                        </GlassMenuTrigger>
+                        <GlassButtonGroupSeparator className="max-md:hidden" />
+                      </>
+                    )}
+                    <LanguageToggle grouped />
+                    <ThemeToggle grouped />
+                  </GlassButtonGroup>
+                  {hasTenants && (
+                    <GlassMenuContent align="end">
+                      <GlassMenuGroup>
+                        <GlassMenuLabel>{t("nav.selectTenant")}</GlassMenuLabel>
+                        <GlassMenuRadioGroup
+                          value={selectedTenantId}
+                          onValueChange={(next) => {
+                            if (next) handleSwitchTenant(next);
+                          }}
+                        >
+                          {tenants.map((tenant) => (
+                            <GlassMenuRadioItem key={tenant.id} value={tenant.id}>
+                              {tenant.name} ({tenant.role})
+                            </GlassMenuRadioItem>
+                          ))}
+                        </GlassMenuRadioGroup>
+                      </GlassMenuGroup>
+                    </GlassMenuContent>
                   )}
-                </div>
-                <LanguageToggle className="h-9 md:h-10" />
-                <ThemeToggle className="h-9 w-9 md:h-10 md:w-10" />
+                </GlassMenu>
               </div>
             </div>
           </div>
@@ -492,14 +562,10 @@ export function DashboardNavShell({
             </SidebarGroup>
           ))}
           <div className="mt-auto border-t border-border/70 px-3 py-3">
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex min-h-[36px] w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[13.5px] font-medium text-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-            >
-              <LogOut className="h-[17px] w-[17px]" aria-hidden="true" />
-              <span>{t("common.logout")}</span>
-            </button>
+            <Button variant="outline" onClick={handleLogout} className="w-full">
+              <LogOut aria-hidden="true" />
+              {t("common.logout")}
+            </Button>
             <div className="px-2.5 pt-2 text-[11px] leading-relaxed text-muted-foreground">
               <Link href="/legal" className="font-semibold hover:text-foreground">
                 {t("common.legalDocs")}
@@ -512,13 +578,19 @@ export function DashboardNavShell({
           </div>
         </Sidebar>
 
-        <main className="min-w-0 flex-1 bg-background">
+        <main
+          className={cn(
+            "min-w-0 flex-1",
+            // Glass canvases reach past their controls and would widen the page on a phone.
+            isFullBleedEditor ? "bg-background" : "glass-backdrop overflow-x-clip"
+          )}
+        >
           {isFullBleedEditor ? (
-            <div className="h-[100dvh] overflow-hidden pt-[calc(76px+env(safe-area-inset-top))] pb-[calc(88px+env(safe-area-inset-bottom))] md:h-[calc(100vh-60px)] md:pt-0 md:pb-0">
+            <div className="h-dvh overflow-hidden pt-[calc(76px+env(safe-area-inset-top))] pb-[calc(86px+env(safe-area-inset-bottom))] md:h-[calc(100vh-60px)] md:pt-0 md:pb-0">
               {children}
             </div>
           ) : (
-            <div className="min-h-[100dvh] px-4 pb-[calc(96px+env(safe-area-inset-bottom))] pt-[calc(82px+env(safe-area-inset-top))] sm:px-8 sm:pt-[calc(90px+env(safe-area-inset-top))] md:min-h-[calc(100vh-60px)] md:px-8 md:py-8">
+            <div className="min-h-dvh px-4 pb-[calc(96px+env(safe-area-inset-bottom))] pt-[calc(82px+env(safe-area-inset-top))] sm:px-8 sm:pt-[calc(90px+env(safe-area-inset-top))] md:min-h-[calc(100vh-60px)] md:px-8 md:py-8">
               <div className="mx-auto max-w-5xl">{children}</div>
             </div>
           )}
@@ -537,32 +609,25 @@ export function DashboardNavShell({
             role="dialog"
             aria-modal="true"
             aria-label={t("nav.mobileMenu")}
-            className="mobile-sheet-up absolute inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] flex max-h-[min(78dvh,calc(100dvh-96px-env(safe-area-inset-top)))] flex-col overflow-hidden rounded-[22px] border border-border bg-card shadow-2xl"
+            className="mobile-sheet-up absolute inset-x-3 bottom-[calc(88px+env(safe-area-inset-bottom))] flex max-h-[min(78dvh,calc(100dvh-96px-env(safe-area-inset-top)))] flex-col overflow-hidden rounded-[28px] border border-border bg-card shadow-2xl"
           >
             <div className="mx-auto mb-1 mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border" />
 
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/70 px-4 pb-3 pt-1">
               <div className="min-w-0 flex-1">
-                {tenants.length > 1 && activeTenantId ? (
-                  <div className="relative">
-                    <select
-                      aria-label={t("nav.selectTenant")}
-                      value={selectedTenantId}
-                      disabled={switching}
-                      onChange={(e) => handleSwitchTenant(e.target.value)}
-                      className="h-10 w-full cursor-pointer appearance-none truncate rounded-[10px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {tenants.map((tenant) => (
-                        <option key={tenant.id} value={tenant.id}>
-                          {tenant.name} ({tenant.role})
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                  </div>
+                {hasTenants ? (
+                  <Select
+                    aria-label={t("nav.selectTenant")}
+                    value={selectedTenantId}
+                    disabled={switching}
+                    onChange={(e) => handleSwitchTenant(e.target.value)}
+                  >
+                    {tenants.map((tenant) => (
+                      <option key={tenant.id} value={tenant.id}>
+                        {tenant.name} ({tenant.role})
+                      </option>
+                    ))}
+                  </Select>
                 ) : (
                   <div className="flex flex-col">
                     <span className="truncate text-[15px] font-bold leading-tight text-foreground">
@@ -575,50 +640,23 @@ export function DashboardNavShell({
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
-                <div
-                  role="group"
+              <div className="flex shrink-0 items-center gap-2">
+                <GlassTabs<MobileMenuView>
                   aria-label={t("nav.menuView")}
-                  className="flex items-center rounded-full bg-secondary p-0.5"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={mobileMenuView === "grid"}
-                    aria-label={t("nav.gridView")}
-                    onClick={() => updateMobileMenuView("grid")}
-                    className={cn(
-                      "inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      mobileMenuView === "grid"
-                        ? "bg-card text-primary shadow-sm"
-                        : "text-muted-foreground"
-                    )}
-                  >
-                    <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={mobileMenuView === "list"}
-                    aria-label={t("nav.listView")}
-                    onClick={() => updateMobileMenuView("list")}
-                    className={cn(
-                      "inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      mobileMenuView === "list"
-                        ? "bg-card text-primary shadow-sm"
-                        : "text-muted-foreground"
-                    )}
-                  >
-                    <List className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-                <button
+                  value={mobileMenuView}
+                  onValueChange={updateMobileMenuView}
+                  options={[
+                    { value: "grid", label: "", icon: <LayoutGrid aria-hidden="true" />, "aria-label": t("nav.gridView") },
+                    { value: "list", label: "", icon: <List aria-hidden="true" />, "aria-label": t("nav.listView") },
+                  ]}
+                />
+                <GlassButton
                   ref={closeSheetButtonRef}
-                  type="button"
                   aria-label={t("nav.closeMenu")}
                   onClick={() => closeMobileMenu({ restoreFocus: true })}
-                  className="touch-target inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
+                  icon={<X aria-hidden="true" />}
+                  className="w-10 !px-0"
+                />
               </div>
             </div>
 
@@ -640,9 +678,9 @@ export function DashboardNavShell({
                             aria-current={active ? "page" : undefined}
                             onClick={() => closeMobileMenu()}
                             className={cn(
-                              "flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-[16px] border px-2 py-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-[16px] border px-2 py-3 text-center transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                               active
-                                ? "border-[var(--accent-border)] bg-[var(--accent-bg)] text-primary"
+                                ? "border-(--accent-border) bg-(--accent-bg) text-primary"
                                 : "border-border/80 bg-background/60 text-foreground active:bg-secondary"
                             )}
                           >
@@ -686,9 +724,9 @@ export function DashboardNavShell({
                             aria-current={active ? "page" : undefined}
                             onClick={() => closeMobileMenu()}
                             className={cn(
-                              "touch-target flex min-h-[46px] items-center justify-between gap-3 px-3.5 py-2.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                              "touch-target flex min-h-[46px] items-center justify-between gap-3 px-3.5 py-2.5 text-[14px] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                               active
-                                ? "bg-[var(--accent-bg)] font-semibold text-primary"
+                                ? "bg-(--accent-bg) font-semibold text-primary"
                                 : "font-medium text-foreground active:bg-secondary"
                             )}
                           >
@@ -724,7 +762,7 @@ export function DashboardNavShell({
               ))}
             </div>
 
-            <div className="shrink-0 rounded-b-[22px] border-t border-border/70 bg-card px-4 pb-3 pt-3">
+            <div className="shrink-0 rounded-b-[28px] border-t border-border/70 bg-card px-4 pb-3 pt-3">
               <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <Link href="/legal" onClick={() => closeMobileMenu()} className="font-semibold hover:text-foreground">
                   {t("common.legalDocs")}
@@ -733,74 +771,62 @@ export function DashboardNavShell({
                   {t("common.privacyShort")}
                 </Link>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="dangerOutline"
+                size="lg"
                 onClick={handleLogout}
-                className="touch-action-btn touch-action-danger"
+                className="w-full"
               >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>{t("nav.logoutAccount")}</span>
-              </button>
+                <LogOut aria-hidden="true" />
+                {t("nav.logoutAccount")}
+              </Button>
             </div>
           </div>
         </div>
       )}
 
       <nav
+        ref={tabBarRef}
         aria-label={t("nav.mobileNav")}
+        onPointerDownCapture={(e) => {
+          reselectRef.current = isMenuReselect(e.target);
+        }}
+        onClickCapture={(e) => {
+          // The bar picks a new tab with a click of its own before the browser's click arrives,
+          // so a pointer's press counts only if Menu was already chosen when it went down.
+          if (!e.nativeEvent.isTrusted) return;
+          const again = e.detail === 0 || reselectRef.current;
+          reselectRef.current = false;
+          if (again && isMenuReselect(e.target)) toggleMobileMenu();
+        }}
         className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden"
       >
         <div
           aria-hidden="true"
           className="mobile-nav-fade pointer-events-none absolute inset-x-0 bottom-0 h-[calc(132px+env(safe-area-inset-bottom))]"
         />
-        <div className="pointer-events-auto relative flex max-w-full items-center gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_12px_32px_rgba(17,17,24,0.18)] backdrop-blur-xl dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
-          {MOBILE_PRIMARY_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = isNavItemActive(pathname, item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex h-11 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "gap-1.5 bg-[var(--accent-bg)] px-3 text-primary"
-                    : "w-11 text-muted-foreground hover:bg-secondary"
-                )}
-              >
-                <Icon
-                  aria-hidden="true"
-                  className={cn("h-[18px] w-[18px] shrink-0", active && "stroke-[2.3]")}
-                />
-                <span className={cn(active ? "text-[12px] font-semibold" : "sr-only")}>
-                  {t(item.labelKey)}
-                </span>
-              </Link>
-            );
-          })}
-          <button
-            ref={menuButtonRef}
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-controls="mobile-nav-sheet"
-            aria-expanded={mobileMenuOpen}
-            aria-label={mobileMenuOpen ? t("nav.closeMenu") : t("nav.moreMenu")}
-            className={cn(
-              "flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-              mobileMenuOpen || !isPrimaryMobileActive
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-foreground"
-            )}
-          >
-            {mobileMenuOpen ? (
-              <X aria-hidden="true" className="h-[18px] w-[18px]" />
-            ) : (
-              <LayoutGrid aria-hidden="true" className="h-[18px] w-[18px]" />
-            )}
-          </button>
-        </div>
+        <GlassTabBar
+          aria-label={t("nav.mobileNav")}
+          value={activeTab}
+          onValueChange={selectTab}
+          className="pointer-events-auto relative"
+          items={[
+            ...MOBILE_PRIMARY_ITEMS.map(({ href, labelKey, icon: Icon }) => ({
+              value: href,
+              label: t(labelKey),
+              icon: <Icon strokeWidth={1.75} />,
+            })),
+            {
+              value: MENU_TAB,
+              label: t("nav.menu"),
+              icon: mobileMenuOpen ? (
+                <X strokeWidth={1.75} />
+              ) : (
+                <LayoutGrid strokeWidth={1.75} />
+              ),
+            },
+          ]}
+        />
       </nav>
     </div>
   );

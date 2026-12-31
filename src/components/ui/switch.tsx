@@ -1,28 +1,60 @@
 "use client";
 
 import * as React from "react";
-import * as SwitchPrimitives from "@radix-ui/react-switch";
+import { Switch as GlassSwitch } from "@/components/liquid-glass/controls/Switch";
+import { GLASS_ACCENT, useLinkedLabel } from "@/components/ui/glass-context";
 import { cn } from "@/lib/utils";
 
-const Switch = React.forwardRef<
-  React.ElementRef<typeof SwitchPrimitives.Root>,
-  React.ComponentPropsWithoutRef<typeof SwitchPrimitives.Root>
->(({ className, ...props }, ref) => (
-  <SwitchPrimitives.Root
-    className={cn(
-      "peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input",
-      className
-    )}
-    {...props}
-    ref={ref}
-  >
-    <SwitchPrimitives.Thumb
-      className={cn(
-        "pointer-events-none block h-5 w-5 rounded-full bg-white ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
-      )}
-    />
-  </SwitchPrimitives.Root>
-));
-Switch.displayName = SwitchPrimitives.Root.displayName;
+export interface SwitchProps {
+  /** Lets an outside `<label htmlFor>` name and toggle the switch. */
+  id?: string;
+  checked?: boolean;
+  onCheckedChange?: (checked: boolean) => void;
+  disabled?: boolean;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+  "aria-label"?: string;
+}
+
+function Switch({
+  id,
+  checked = false,
+  onCheckedChange,
+  disabled,
+  size = "md",
+  className,
+  "aria-label": ariaLabel,
+}: SwitchProps) {
+  const wrapper = React.useRef<HTMLSpanElement>(null);
+  // The kit's switch moves at once. If the owner still holds the old value once any save it
+  // started (shown by `disabled`) is over, rebuild the switch so it shows that value again.
+  const [sync, setSync] = React.useState({ asked: null as boolean | null, turn: 0 });
+  useLinkedLabel(wrapper, id, ariaLabel, '[role="switch"]');
+
+  React.useEffect(() => {
+    if (sync.asked === null || disabled) return;
+    setSync((prev) => ({
+      asked: null,
+      turn: prev.asked === checked ? prev.turn : prev.turn + 1,
+    }));
+  }, [sync.asked, checked, disabled]);
+
+  return (
+    <span ref={wrapper} className={cn("inline-flex shrink-0", className)}>
+      <GlassSwitch
+        key={sync.turn}
+        label=""
+        color={GLASS_ACCENT}
+        size={size}
+        checked={checked}
+        disabled={disabled}
+        onChange={(next) => {
+          onCheckedChange?.(next);
+          setSync((prev) => ({ ...prev, asked: next }));
+        }}
+      />
+    </span>
+  );
+}
 
 export { Switch };

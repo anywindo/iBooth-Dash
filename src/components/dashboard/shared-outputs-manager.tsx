@@ -1,5 +1,9 @@
 "use client";
 
+import { ControlRow } from "@/components/ui/glass-context";
+import { ActionGroup } from "@/components/ui/action-group";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { localeToBcp47, type Locale } from "@/lib/i18n/config";
@@ -29,7 +33,6 @@ import { showToast } from "@/components/ui/toast";
 import { useI18n } from "@/components/i18n-provider";
 import {
   AlertCircle,
-  ChevronDown,
   Clapperboard,
   CloudDownload,
   Copy,
@@ -456,23 +459,22 @@ export function SharedOutputsManager({
 
       <Card>
         <CardContent className="flex flex-col gap-3 p-4">
+          <ControlRow size="lg">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative min-w-[220px] flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t("outputs.searchPlaceholder")}
-                className="pl-9"
+                start={<Search aria-hidden="true" />}
               />
             </div>
 
             <div className="relative sm:w-56">
-              <select
+              <Select
                 aria-label={t("outputs.filterDeviceAria")}
                 value={deviceFilter}
                 onChange={(e) => setDeviceFilter(e.target.value)}
-                className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="all">{t("outputs.allDevices")}</option>
                 {devices.map((dev) => (
@@ -480,13 +482,10 @@ export function SharedOutputsManager({
                     {dev.device_name}
                   </option>
                 ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              />
+              </Select>
             </div>
           </div>
+          </ControlRow>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <HigSegmented<StatusFilter>
@@ -502,34 +501,15 @@ export function SharedOutputsManager({
             />
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-[9px] border border-border bg-muted/50 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("gallery")}
-                  aria-label={t("outputs.galleryAria")}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-semibold transition-colors ${
-                    viewMode === "gallery"
-                      ? "bg-card text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  {t("outputs.gallery")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("list")}
-                  aria-label={t("outputs.listAria")}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-semibold transition-colors ${
-                    viewMode === "list"
-                      ? "bg-card text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <List className="h-3.5 w-3.5" />
-                  {t("outputs.list")}
-                </button>
-              </div>
+              <GlassTabs<typeof viewMode>
+                aria-label={t("common.viewMode")}
+                value={viewMode}
+                onValueChange={setViewMode}
+                options={[
+                  { value: "gallery", label: t("outputs.gallery"), icon: <LayoutGrid aria-hidden="true" />, "aria-label": t("outputs.galleryAria") },
+                  { value: "list", label: t("outputs.list"), icon: <List aria-hidden="true" />, "aria-label": t("outputs.listAria") },
+                ]}
+              />
 
               <Button
                 type="button"
@@ -537,7 +517,6 @@ export function SharedOutputsManager({
                 size="sm"
                 onClick={handleSyncFromR2}
                 disabled={syncingR2}
-                className="h-9 rounded-[10px]"
               >
                 <CloudDownload
                   className={`h-3.5 w-3.5 ${syncingR2 ? "animate-pulse" : ""}`}
@@ -551,7 +530,6 @@ export function SharedOutputsManager({
                 size="sm"
                 onClick={handleRefresh}
                 disabled={refreshing}
-                className="h-9 rounded-[10px]"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -582,7 +560,7 @@ export function SharedOutputsManager({
                 size="sm"
                 onClick={handleSyncFromR2}
                 disabled={syncingR2}
-                className="mt-1 rounded-[10px]"
+                className="mt-1"
               >
                 <CloudDownload className="h-4 w-4" />
                 {syncingR2 ? t("outputs.syncing") : t("outputs.syncFromR2")}
@@ -607,7 +585,8 @@ export function SharedOutputsManager({
                 <button
                   type="button"
                   onClick={() => setPreviewTarget(item)}
-                  className="group relative aspect-[4/3] w-full overflow-hidden border-b border-border bg-muted/30 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`${t("outputs.previewAria")}: ${item.template_name}`}
+                  className="group relative aspect-4/3 w-full overflow-hidden border-b border-border bg-muted/30 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <OutputThumbnail
                     url={item.strip_url}
@@ -655,53 +634,25 @@ export function SharedOutputsManager({
                     </span>
                   </div>
 
-                  <div className="mt-auto flex items-center gap-1.5 pt-1">
+                  <div className="mt-auto flex items-center gap-2 pt-1">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => handleCopyShareUrl(item.share_url)}
-                      className="h-8 flex-1 text-xs"
+                      className="flex-1"
                     >
                       <Copy className="h-3.5 w-3.5" />
                       {t("outputs.copyLink")}
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPreviewTarget(item)}
-                      aria-label={t("outputs.previewAria")}
-                      className="h-8 px-2.5"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      asChild
-                      aria-label={t("outputs.openShareAria")}
-                      className="h-8 px-2.5"
-                    >
-                      <a
-                        href={item.share_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setDeleteTarget(item)}
-                      aria-label={t("outputs.deleteAria")}
-                      className="h-8 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    <ActionGroup
+                      label={`${t("common.actions")}: ${item.template_name}`}
+                      actions={[
+                        { label: t("outputs.previewAria"), icon: <Eye aria-hidden="true" />, onSelect: () => setPreviewTarget(item) },
+                        { label: t("outputs.openShareAria"), icon: <ExternalLink aria-hidden="true" />, href: item.share_url },
+                        { label: t("outputs.deleteAria"), icon: <Trash2 aria-hidden="true" />, destructive: true, onSelect: () => setDeleteTarget(item) },
+                      ]}
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -786,51 +737,15 @@ export function SharedOutputsManager({
                       {formatWibDateTime(item.created_at, locale)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleCopyShareUrl(item.share_url)}
-                          aria-label={t("outputs.copyLink")}
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setPreviewTarget(item)}
-                          aria-label={t("outputs.previewShort")}
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          asChild
-                          aria-label={t("outputs.openShareAria")}
-                        >
-                          <a
-                            href={item.share_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteTarget(item)}
-                          aria-label={t("outputs.deleteShort")}
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                      <ActionGroup
+                        label={`${t("common.actions")}: ${item.template_name}`}
+                        actions={[
+                          { label: t("outputs.copyLink"), icon: <Copy aria-hidden="true" />, onSelect: () => handleCopyShareUrl(item.share_url) },
+                          { label: t("outputs.previewShort"), icon: <Eye aria-hidden="true" />, onSelect: () => setPreviewTarget(item) },
+                          { label: t("outputs.openShareAria"), icon: <ExternalLink aria-hidden="true" />, href: item.share_url },
+                          { label: t("outputs.deleteShort"), icon: <Trash2 aria-hidden="true" />, destructive: true, onSelect: () => setDeleteTarget(item) },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 );
@@ -856,7 +771,7 @@ export function SharedOutputsManager({
           if (!open) setPreviewTarget(null);
         }}
       >
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent width="xl" showClose>
           {previewTarget && (
             <>
               <DialogHeader>

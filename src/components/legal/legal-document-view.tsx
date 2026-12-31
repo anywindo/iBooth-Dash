@@ -11,7 +11,7 @@ export async function LegalDocumentView({
   const { t } = await getServerTranslator();
 
   return (
-    <article className="rounded-[20px] border border-border/80 bg-card px-5 py-6 shadow-sm sm:px-8 sm:py-8">
+    <article className="rounded-[20px] border border-border/80 bg-card px-5 py-6 shadow-xs sm:px-8 sm:py-8">
       <p className="m-0 text-xs font-semibold uppercase tracking-[0.04em] text-muted-foreground">
         {t("legal.version", { version: LEGAL_VERSION })}
       </p>

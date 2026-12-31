@@ -17,8 +17,10 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LanguageToggle } from "@/components/ui/language-toggle";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { PreferencesGroup } from "@/components/ui/preferences-group";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ControlRow } from "@/components/ui/glass-context";
 import { showToast } from "@/components/ui/toast";
 import { useI18n } from "@/components/i18n-provider";
 import { LEGAL_DOCUMENTS, LEGAL_VERSION } from "@/lib/legal";
@@ -270,7 +272,7 @@ export default function LoginPage() {
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#080d1c]/70 via-[#0a1226]/25 to-transparent"
+              className="absolute inset-0 bg-linear-to-t from-[#080d1c]/70 via-[#0a1226]/25 to-transparent"
             />
 
             <div className="relative z-10 flex items-center gap-3">
@@ -292,11 +294,10 @@ export default function LoginPage() {
         </aside>
 
         {/* Auth Workspace (Mobile Header + Sheet / Desktop Centered Form) */}
-        <section className="relative flex flex-col bg-background">
+        <section className="glass-backdrop relative flex flex-col">
           {/* Desktop Theme Toggle */}
-          <div className="absolute right-6 top-6 hidden items-center gap-1 lg:flex">
-            <LanguageToggle />
-            <ThemeToggle />
+          <div className="absolute right-6 top-6 hidden items-center lg:flex">
+            <PreferencesGroup />
           </div>
 
           {/* Mobile Atmospheric Brand Header */}
@@ -310,7 +311,7 @@ export default function LoginPage() {
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-b from-[#080d1c]/20 via-[#0a1226]/40 to-[#080d1c]/75"
+              className="absolute inset-0 bg-linear-to-b from-[#080d1c]/20 via-[#0a1226]/40 to-[#080d1c]/75"
             />
             <div className="relative z-10 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -328,10 +329,7 @@ export default function LoginPage() {
                   className="h-[22px] w-auto"
                 />
               </div>
-              <div className="flex items-center gap-1">
-                <LanguageToggle className="h-9 text-white hover:bg-white/10" />
-                <ThemeToggle className="h-9 w-9 rounded-full bg-white/10 text-white backdrop-blur-sm hover:bg-white/20" />
-              </div>
+              <PreferencesGroup />
             </div>
 
             <div className="relative z-10 mt-4">
@@ -357,58 +355,35 @@ export default function LoginPage() {
                 </p>
               </div>
 
-              <div className="lg:rounded-[20px] lg:border lg:border-border/80 lg:bg-card lg:p-6 lg:shadow-sm">
+              <div className="lg:rounded-[28px] lg:border lg:border-border/80 lg:bg-card lg:p-6 lg:shadow-xs">
                 {/* Mode Segmented Control or Back Link */}
                 {mode === "forgot" ? (
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
                     onClick={() => switchMode("login")}
-                    className="touch-target mb-5 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="mb-5"
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t("login.backToLogin")}</span>
-                  </button>
+                    <ArrowLeft aria-hidden="true" />
+                    {t("login.backToLogin")}
+                  </Button>
                 ) : (
-                  <div
-                    role="tablist"
+                  <GlassTabs<"login" | "register">
                     aria-label={t("login.tabList")}
-                    className="mb-5 grid grid-cols-2 rounded-[12px] bg-secondary p-1"
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={mode === "login"}
-                      onClick={() => switchMode("login")}
-                      className={cn(
-                        "touch-target min-h-[40px] rounded-[9px] text-[13.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        mode === "login"
-                          ? "bg-card text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {t("login.tabLogin")}
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={mode === "register"}
-                      onClick={() => switchMode("register")}
-                      className={cn(
-                        "touch-target min-h-[40px] rounded-[9px] text-[13.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        mode === "register"
-                          ? "bg-card text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {t("login.tabRegister")}
-                    </button>
-                  </div>
+                    size="lg"
+                    value={mode}
+                    onValueChange={switchMode}
+                    options={[
+                      { value: "login", label: t("login.tabLogin") },
+                      { value: "register", label: t("login.tabRegister") },
+                    ]}
+                    className="mb-5 w-full [&_[role=radio]]:flex-1"
+                  />
                 )}
 
                 {mode === "login" && (
                   <div
                     role="note"
-                    className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-primary/20 bg-primary/10 px-3 py-2.5"
+                    className="mb-4 flex items-start gap-2.5 rounded-[16px] border border-primary/20 bg-primary/10 px-4 py-3"
                   >
                     <Info
                       className="mt-0.5 h-4 w-4 shrink-0 text-primary"
@@ -447,6 +422,7 @@ export default function LoginPage() {
                   </div>
                 )}
 
+                <ControlRow size="lg">
                 <form onSubmit={handleSubmit} className="space-y-4">
                   {mode === "register" && (
                     <div className="space-y-1.5">
@@ -459,7 +435,6 @@ export default function LoginPage() {
                         placeholder={t("login.businessNamePlaceholder")}
                         value={businessName}
                         onChange={(e) => setBusinessName(e.target.value)}
-                        className="h-11 rounded-[10px] text-base sm:text-sm"
                       />
                     </div>
                   )}
@@ -478,7 +453,6 @@ export default function LoginPage() {
                       placeholder={t("login.emailPlaceholder")}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="h-11 rounded-[10px] text-base sm:text-sm"
                     />
                   </div>
 
@@ -489,50 +463,48 @@ export default function LoginPage() {
                         {mode === "login" && (
                           <button
                             type="button"
-                            className="touch-target text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="touch-target text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                             onClick={() => switchMode("forgot")}
                           >
                             {t("login.forgotPassword")}
                           </button>
                         )}
                       </div>
-                      <div className="relative">
-                        <Input
-                          id="password"
-                          type={showPassword ? "text" : "password"}
-                          required
-                          minLength={6}
-                          autoComplete={
-                            mode === "login"
-                              ? "current-password"
-                              : "new-password"
-                          }
-                          aria-describedby={
-                            mode === "register" ? "password-hint" : undefined
-                          }
-                          placeholder={t("login.passwordPlaceholder")}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          className="h-11 rounded-[10px] pr-11 text-base sm:text-sm"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={
-                            showPassword
-                              ? t("login.hidePassword")
-                              : t("login.showPassword")
-                          }
-                          aria-pressed={showPassword}
-                          className="touch-target absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <Eye className="h-4 w-4" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
+                      <Input
+                        id="password"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={6}
+                        autoComplete={
+                          mode === "login" ? "current-password" : "new-password"
+                        }
+                        aria-describedby={
+                          mode === "register" ? "password-hint" : undefined
+                        }
+                        placeholder={t("login.passwordPlaceholder")}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        clearable={false}
+                        end={
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={
+                              showPassword
+                                ? t("login.hidePassword")
+                                : t("login.showPassword")
+                            }
+                            aria-pressed={showPassword}
+                            className="touch-target -m-3 inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {showPassword ? (
+                              <EyeOff aria-hidden="true" />
+                            ) : (
+                              <Eye aria-hidden="true" />
+                            )}
+                          </button>
+                        }
+                      />
                       {mode === "register" && (
                         <p
                           id="password-hint"
@@ -545,36 +517,27 @@ export default function LoginPage() {
                   )}
 
                   {mode === "login" && (
-                    <label className="touch-target flex min-h-[36px] cursor-pointer items-center gap-2.5 py-1 text-xs text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        checked={rememberMe}
-                        onChange={(e) => setRememberMe(e.target.checked)}
-                        className="h-4 w-4 rounded border-input accent-[#6000ff]"
-                      />
-                      <span>{t("login.rememberEmail")}</span>
-                    </label>
+                    <Checkbox
+                      checked={rememberMe}
+                      onCheckedChange={setRememberMe}
+                      className="touch-target min-h-[36px] items-center py-1 text-xs text-muted-foreground"
+                    >
+                      {t("login.rememberEmail")}
+                    </Checkbox>
                   )}
 
                   {mode === "register" && (
-                    <div className="space-y-3 rounded-[12px] border border-border/80 bg-secondary/60 px-3 py-3">
-                      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground">
-                        <input
-                          type="checkbox"
-                          checked={ageConfirmed}
-                          onChange={(e) => setAgeConfirmed(e.target.checked)}
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-[#6000ff]"
-                        />
-                        <span>{t("login.ageConfirm")}</span>
-                      </label>
-                      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground">
-                        <input
-                          type="checkbox"
-                          checked={legalAccepted}
-                          onChange={(e) => setLegalAccepted(e.target.checked)}
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-input accent-[#6000ff]"
-                        />
-                        <span>
+                    <div className="space-y-3 rounded-[16px] border border-border/80 bg-secondary/60 px-4 py-4">
+                      <Checkbox
+                        checked={ageConfirmed}
+                        onCheckedChange={setAgeConfirmed}
+                        className="text-xs leading-relaxed text-foreground"
+                      >{t("login.ageConfirm")}</Checkbox>
+                      <Checkbox
+                        checked={legalAccepted}
+                        onCheckedChange={setLegalAccepted}
+                        className="text-xs leading-relaxed text-foreground"
+                      >
                           {t("login.legalAgreePrefix")}{" "}
                           {LEGAL_DOCUMENTS.map((doc, index) => (
                             <span key={doc.slug}>
@@ -594,8 +557,7 @@ export default function LoginPage() {
                             </span>
                           ))}
                           .
-                        </span>
-                      </label>
+                        </Checkbox>
                     </div>
                   )}
 
@@ -639,7 +601,7 @@ export default function LoginPage() {
 
                   <Button
                     type="submit"
-                    className="h-12 w-full rounded-[12px] text-[15px] font-semibold"
+                    className="w-full"
                     disabled={
                       loading ||
                       (Boolean(turnstileSiteKey) && !captchaToken) ||
@@ -655,6 +617,7 @@ export default function LoginPage() {
                           : t("login.submitForgot")}
                   </Button>
                 </form>
+                </ControlRow>
 
                 {/* {mode !== "forgot" && (
                   <>

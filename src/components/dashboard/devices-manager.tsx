@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Select } from "@/components/ui/select";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isWithinOperatingHours } from "@/lib/deviceSchedule";
 import { formatIdr, isDeviceOnline } from "@/lib/utils";
@@ -31,7 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { HigSwitch } from "@/components/ui/hig-settings";
+import { HigSegmented, HigSwitch } from "@/components/ui/hig-settings";
 import {
   Camera,
   Check,
@@ -94,6 +95,42 @@ const DEFAULT_EXPORT_SETTINGS: DeviceExportSettings = {
   bleed: 2,
   bleedColor: "#ffffff",
 };
+
+/** A labelled row with a glass switch. A press anywhere on the row toggles it. */
+function ToggleRow({
+  checked,
+  onToggle,
+  disabled,
+  ariaLabel,
+  className = "",
+  children,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+  ariaLabel?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div
+      data-disabled={disabled || undefined}
+      className={`touch-toggle-row ${className}`}
+    >
+      <label htmlFor={id} className="flex min-w-0 flex-1 cursor-[inherit] items-center">
+        {children}
+      </label>
+      <HigSwitch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        ariaLabel={ariaLabel}
+        onChange={() => onToggle()}
+      />
+    </div>
+  );
+}
 
 function CommandBusyIcon({
   spinning,
@@ -943,16 +980,15 @@ export function DevicesManager({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 rounded-[12px] border border-border bg-card p-4">
+      <div className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {devices.length > 0 ? (
             <div className="relative w-full sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3.5 top-4 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("devices.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-12 rounded-[12px] pl-11 text-base"
+                start={<Search aria-hidden="true" />}
               />
             </div>
           ) : (
@@ -975,15 +1011,17 @@ export function DevicesManager({
               {refreshing ? t("devices.loading") : t("devices.refreshDevices")}
             </Button>
 
-            <label className="inline-flex h-12 items-center gap-2.5 rounded-[12px] border border-border bg-background px-3.5 text-sm font-semibold text-foreground">
+            <div className="inline-flex h-10 items-center gap-2.5 px-1.5 text-sm font-semibold text-foreground">
               <HigSwitch
                 id="devices-auto-refresh"
                 checked={autoRefreshEnabled}
                 onChange={setAutoRefreshEnabled}
                 ariaLabel={t("devices.autoRefreshAria")}
               />
-              <span>{t("devices.autoRefresh")}</span>
-            </label>
+              <label htmlFor="devices-auto-refresh" className="cursor-pointer">
+                {t("devices.autoRefresh")}
+              </label>
+            </div>
 
             {devices.length > 1 && (
               <Button
@@ -1021,20 +1059,16 @@ export function DevicesManager({
         </p>
 
         {devices.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {filterPills.map((pill) => (
-              <button
-                key={pill.key}
-                type="button"
-                onClick={() => setFleetFilter(pill.key)}
-                className={`touch-filter-pill tabular-nums ${
-                  fleetFilter === pill.key ? "is-active" : ""
-                }`}
-              >
-                {pill.label} ({pill.count})
-              </button>
-            ))}
-          </div>
+          <HigSegmented
+            ariaLabel={t("common.filters")}
+            size="md"
+            value={fleetFilter}
+            onChange={setFleetFilter}
+            options={filterPills.map((pill) => ({
+              value: pill.key,
+              label: `${pill.label} (${pill.count})`,
+            }))}
+          />
         )}
       </div>
 
@@ -1208,7 +1242,7 @@ export function DevicesManager({
                       aria-label={t("devices.copyDeviceIdAria", {
                         name: device.device_name,
                       })}
-                      className="inline-flex items-center gap-1.5 rounded-md text-xs font-mono text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex items-center gap-1.5 rounded-md text-xs font-mono text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className="truncate">{device.device_id}</span>
                       {copiedId === device.id ? (
@@ -1316,7 +1350,7 @@ export function DevicesManager({
                               setSelectedCameraId(cfg?.cameraSettings?.deviceId ?? "");
                               setSelectedCameraLabel(cfg?.cameraSettings?.deviceLabel ?? "");
                             }}
-                            className="flex min-h-[52px] w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            className="flex min-h-[52px] w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
                               <span
@@ -1361,7 +1395,7 @@ export function DevicesManager({
                                   : {}
                               );
                             }}
-                            className="flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-border px-3 py-2.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            className="flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-border px-3 py-2.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
                               <span
@@ -1408,7 +1442,7 @@ export function DevicesManager({
                                   setExportDeviceId(device.id);
                                   setExportDraft(exp);
                                 }}
-                                className="flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-border px-3 py-2.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                                className="flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-border px-3 py-2.5 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                               >
                                 <div className="min-w-0 pl-[18px]">
                                   <p className="text-sm font-semibold text-foreground">
@@ -1455,7 +1489,7 @@ export function DevicesManager({
                               {t("devices.counter")}
                             </span>
                             <div className="flex items-center gap-2">
-                              <button
+                              <Button
                                 type="button"
                                 aria-label={t("devices.decreaseCounterAria", {
                                   name: device.device_name,
@@ -1473,16 +1507,17 @@ export function DevicesManager({
                                     })
                                   )
                                 }
-                                className="touch-stepper-btn"
+                                size="lg"
+                                variant="outline"
                               >
                                 <Minus className="h-5 w-5" />
-                              </button>
+                              </Button>
 
                               <span className="min-w-[36px] text-center text-base font-bold tabular-nums text-foreground">
                                 {device.print_count}
                               </span>
 
-                              <button
+                              <Button
                                 type="button"
                                 aria-label={t("devices.increaseCounterAria", {
                                   name: device.device_name,
@@ -1498,15 +1533,16 @@ export function DevicesManager({
                                     })
                                   )
                                 }
-                                className="touch-stepper-btn"
+                                size="lg"
+                                variant="outline"
                               >
                                 <Plus className="h-5 w-5" />
-                              </button>
+                              </Button>
                             </div>
                           </div>
 
                           <div className="grid grid-cols-2 gap-2">
-                            <button
+                            <Button
                               type="button"
                               disabled={busyId === device.id}
                               onClick={() => {
@@ -1519,13 +1555,15 @@ export function DevicesManager({
                                   )
                                 );
                               }}
-                              className="touch-action-btn touch-action-secondary whitespace-nowrap"
+                              size="lg"
+                              variant="outline"
+                              className="w-full min-w-0 !px-3"
                             >
                               <PackagePlus className="h-4 w-4" />
                               {t("devices.refillRoll")}
-                            </button>
+                            </Button>
 
-                            <button
+                            <Button
                               type="button"
                               disabled={
                                 busyId === device.id || device.print_count === 0
@@ -1539,11 +1577,13 @@ export function DevicesManager({
                                   })
                                 )
                               }
-                              className="touch-action-btn touch-action-secondary whitespace-nowrap"
+                              size="lg"
+                              variant="outline"
+                              className="w-full min-w-0 !px-3"
                             >
                               <RotateCcw className="h-4 w-4" />
                               {t("devices.reset")}
-                            </button>
+                            </Button>
                           </div>
                         </div>
 
@@ -1593,13 +1633,11 @@ export function DevicesManager({
                         className="mt-3 flex flex-1 flex-col gap-3"
                       >
                     <div className="space-y-2">
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={isFreeEvent}
-                        aria-label={t("devices.freeEventAria")}
+                      <ToggleRow
+                        checked={isFreeEvent}
+                        ariaLabel={t("devices.freeEventAria")}
                         disabled={busyId === device.id}
-                        onClick={() =>
+                        onToggle={() =>
                           patchDevice(
                             device.id,
                             {
@@ -1619,22 +1657,13 @@ export function DevicesManager({
                           <p className="truncate text-sm font-semibold text-foreground">
                             {t("devices.eventMode")}
                           </p>
-                        </div>
-                        <span
-                          aria-hidden="true"
-                          className={`touch-switch ${isFreeEvent ? "on" : ""}`}
-                        >
-                          <span className="touch-switch-knob" />
-                        </span>
-                      </button>
+                        </div>                      </ToggleRow>
 
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={device.maintenance_mode}
-                        aria-label={t("devices.maintenanceAria")}
+                      <ToggleRow
+                        checked={device.maintenance_mode}
+                        ariaLabel={t("devices.maintenanceAria")}
                         disabled={busyId === device.id}
-                        onClick={() =>
+                        onToggle={() =>
                           patchDevice(
                             device.id,
                             { maintenanceMode: !device.maintenance_mode },
@@ -1650,16 +1679,7 @@ export function DevicesManager({
                           <p className="truncate text-sm font-semibold text-foreground">
                             {t("devices.maintenanceBadge")}
                           </p>
-                        </div>
-                        <span
-                          aria-hidden="true"
-                          className={`touch-switch ${
-                            device.maintenance_mode ? "on" : ""
-                          }`}
-                        >
-                          <span className="touch-switch-knob" />
-                        </span>
-                      </button>
+                        </div>                      </ToggleRow>
 
                       {(device.maintenance_mode ||
                         Boolean(device.maintenance_message)) && (
@@ -1676,7 +1696,7 @@ export function DevicesManager({
                                 [device.id]: e.target.value,
                               }))
                             }
-                            className="h-12 flex-1 rounded-[12px] text-base"
+                            className="min-w-0 flex-1"
                           />
                           {maintDirty && (
                             <Button
@@ -1703,8 +1723,8 @@ export function DevicesManager({
                       )}
                     </div>
 
-                    <div className="space-y-2">
-                      <button
+                    <div className="space-y-2.5">
+                      <Button
                         type="button"
                         disabled={
                           busyId === device.id || Boolean(pendingKioskModeCmd)
@@ -1716,7 +1736,9 @@ export function DevicesManager({
                             enable: !kioskModeActive,
                           })
                         }
-                        className="touch-action-btn touch-action-secondary"
+                        size="lg"
+                        variant="outline"
+                        className="w-full min-w-0 !px-3"
                         aria-busy={
                           (sendingCommand === "update_hardware_settings" &&
                             kioskActiveFromPayload(busyPayload) !== null) ||
@@ -1745,9 +1767,9 @@ export function DevicesManager({
                             : kioskModeActive
                               ? t("devices.cmdExitKioskMode")
                               : t("devices.cmdEnterKioskMode")}
-                      </button>
+                      </Button>
 
-                      <button
+                      <Button
                         type="button"
                         disabled={
                           busyId === device.id || Boolean(pendingFreeCmd)
@@ -1760,7 +1782,9 @@ export function DevicesManager({
                             device,
                           });
                         }}
-                        className="touch-action-btn touch-action-hero"
+                        size="lg"
+                        variant="default"
+                        className="w-full min-w-0 !px-3"
                         aria-busy={
                           sendingCommand === "grant_free_session" ||
                           Boolean(pendingFreeCmd)
@@ -1778,11 +1802,11 @@ export function DevicesManager({
                           : pendingFreeCmd
                             ? t("devices.waitingKiosk")
                             : t("devices.freeSession")}
-                      </button>
+                      </Button>
 
                       <div className="grid grid-cols-2 gap-2.5">
                         {kioskModeActive && (
-                          <button
+                          <Button
                             type="button"
                             disabled={
                               busyId === device.id || Boolean(pendingResetCmd)
@@ -1790,7 +1814,9 @@ export function DevicesManager({
                             onClick={() =>
                               setConfirmAction({ type: "reset_to_idle", device })
                             }
-                            className="touch-action-btn touch-action-secondary"
+                            size="lg"
+                            variant="outline"
+                            className="w-full min-w-0 !px-3"
                             aria-busy={
                               sendingCommand === "reset_to_idle" ||
                               Boolean(pendingResetCmd)
@@ -1808,10 +1834,10 @@ export function DevicesManager({
                               : pendingResetCmd
                                 ? t("devices.waiting")
                                 : t("devices.cmdResetScreen")}
-                          </button>
+                          </Button>
                         )}
 
-                        <button
+                        <Button
                           type="button"
                           disabled={
                             busyId === device.id || Boolean(pendingTestPrintCmd)
@@ -1819,9 +1845,9 @@ export function DevicesManager({
                           onClick={() =>
                             setConfirmAction({ type: "test_print", device })
                           }
-                          className={`touch-action-btn touch-action-secondary${
-                            kioskModeActive ? "" : " col-span-2"
-                          }`}
+                          size="lg"
+                          variant="outline"
+                          className={`w-full min-w-0 !px-3${kioskModeActive ? "" : " col-span-2"}`}
                           aria-busy={
                             sendingCommand === "test_print" ||
                             Boolean(pendingTestPrintCmd)
@@ -1839,9 +1865,9 @@ export function DevicesManager({
                             : pendingTestPrintCmd
                               ? t("devices.waiting")
                               : t("devices.cmdTestPrint")}
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           disabled={
                             busyId === device.id || Boolean(pendingReprintCmd)
@@ -1849,7 +1875,9 @@ export function DevicesManager({
                           onClick={() =>
                             setConfirmAction({ type: "reprint_last", device })
                           }
-                          className="touch-action-btn touch-action-secondary col-span-2"
+                          size="lg"
+                          variant="outline"
+                          className="w-full min-w-0 !px-3 col-span-2"
                           aria-busy={
                             sendingCommand === "reprint_last" ||
                             Boolean(pendingReprintCmd)
@@ -1867,9 +1895,9 @@ export function DevicesManager({
                             : pendingReprintCmd
                               ? t("devices.waiting")
                               : t("devices.cmdReprintLast")}
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           disabled={
                             busyId === device.id || Boolean(pendingReloadCmd)
@@ -1877,7 +1905,9 @@ export function DevicesManager({
                           onClick={() =>
                             setConfirmAction({ type: "reload_ui", device })
                           }
-                          className="touch-action-btn touch-action-secondary"
+                          size="lg"
+                          variant="outline"
+                          className="w-full min-w-0 !px-3"
                           aria-busy={
                             sendingCommand === "reload_ui" ||
                             Boolean(pendingReloadCmd)
@@ -1895,9 +1925,9 @@ export function DevicesManager({
                             : pendingReloadCmd
                               ? t("devices.waiting")
                               : t("devices.cmdReloadUi")}
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           disabled={
                             busyId === device.id || Boolean(pendingRestartCmd)
@@ -1905,7 +1935,9 @@ export function DevicesManager({
                           onClick={() =>
                             setConfirmAction({ type: "restart_app", device })
                           }
-                          className="touch-action-btn touch-action-secondary"
+                          size="lg"
+                          variant="outline"
+                          className="w-full min-w-0 !px-3"
                           aria-busy={
                             sendingCommand === "restart_app" ||
                             Boolean(pendingRestartCmd)
@@ -1923,9 +1955,9 @@ export function DevicesManager({
                             : pendingRestartCmd
                               ? t("devices.waiting")
                               : t("devices.cmdRestartApp")}
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           disabled={
                             busyId === device.id || Boolean(pendingUnlockCmd)
@@ -1936,7 +1968,9 @@ export function DevicesManager({
                               device,
                             })
                           }
-                          className="touch-action-btn touch-action-secondary col-span-2"
+                          size="lg"
+                          variant="outline"
+                          className="w-full min-w-0 !px-3 col-span-2"
                           aria-busy={
                             sendingCommand === "unlock_settings" ||
                             Boolean(pendingUnlockCmd)
@@ -1954,11 +1988,11 @@ export function DevicesManager({
                             : pendingUnlockCmd
                               ? t("devices.waiting")
                               : t("devices.unlockSettingsBtn")}
-                        </button>
+                        </Button>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5">
-                        <button
+                        <Button
                           type="button"
                           disabled={
                             busyId === device.id || Boolean(pendingLogoutCmd)
@@ -1966,7 +2000,9 @@ export function DevicesManager({
                           onClick={() =>
                             setConfirmAction({ type: "force_logout", device })
                           }
-                          className="touch-action-btn touch-action-secondary"
+                          size="lg"
+                          variant="outline"
+                          className="w-full min-w-0 !px-3"
                           aria-busy={
                             sendingCommand === "force_logout" ||
                             Boolean(pendingLogoutCmd)
@@ -1984,15 +2020,17 @@ export function DevicesManager({
                             : pendingLogoutCmd
                               ? t("devices.waiting")
                               : t("devices.cmdForceLogout")}
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           disabled={busyId === device.id}
                           onClick={() =>
                             setConfirmAction({ type: "unbind", device })
                           }
-                          className="touch-action-btn touch-action-danger"
+                          size="lg"
+                          variant="dangerOutline"
+                          className="w-full min-w-0 !px-3"
                           aria-busy={sendingCommand === "unbind"}
                         >
                           <CommandBusyIcon
@@ -2000,7 +2038,7 @@ export function DevicesManager({
                             idle={<Trash2 className="h-4 w-4" />}
                           />
                           {sendingCommand === "unbind" ? t("devices.unbinding") : t("devices.unbind")}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                     </div>
@@ -2092,15 +2130,16 @@ export function DevicesManager({
                                 : null}
                       </span>
                       {activePendingCmd && !sendingToDevice && (
-                        <button
+                        <Button
                           type="button"
                           disabled={busyId === device.id}
                           onClick={() => cancelCommand(activePendingCmd)}
-                          className="touch-target inline-flex h-12 items-center gap-1.5 rounded-[12px] px-4 text-sm font-semibold text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          size="lg"
+                          variant="dangerOutline"
                         >
                           <X className="h-4 w-4" />
                           {t("devices.cancel")}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   )}
@@ -2226,7 +2265,6 @@ export function DevicesManager({
                   type="number"
                   min={1}
                   max={10}
-                  className="h-12 rounded-[12px] text-base"
                   value={freeSessionCount}
                   onChange={(e) => setFreeSessionCount(e.target.value)}
                 />
@@ -2237,7 +2275,6 @@ export function DevicesManager({
                 <Input
                   id="freeSessionNote"
                   maxLength={140}
-                  className="h-12 rounded-[12px] text-base"
                   placeholder={t("devices.notePlaceholder")}
                   value={freeSessionNote}
                   onChange={(e) => setFreeSessionNote(e.target.value)}
@@ -2257,7 +2294,6 @@ export function DevicesManager({
                 type="password"
                 autoComplete="current-password"
                 autoFocus
-                className="h-12 rounded-[12px] text-base"
                 placeholder={t("devices.passwordPlaceholder")}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
@@ -2283,7 +2319,7 @@ export function DevicesManager({
             </div>
           )}
 
-          <DialogFooter className="gap-2.5">
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"
@@ -2418,13 +2454,12 @@ export function DevicesManager({
                 type="number"
                 min={1}
                 required
-                className="h-12 rounded-[12px] text-base"
                 value={refillCapacity}
                 onChange={(e) => setRefillCapacity(e.target.value)}
               />
             </div>
 
-            <DialogFooter className="gap-2.5">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -2432,7 +2467,8 @@ export function DevicesManager({
               >
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={busyId !== null}>
+              <Button
+ type="submit" disabled={busyId !== null}>
                 {t("devices.refillAndReset")}
               </Button>
             </DialogFooter>
@@ -2484,7 +2520,6 @@ export function DevicesManager({
               <Label htmlFor="editName">{t("devices.deviceName")}</Label>
               <Input
                 id="editName"
-                className="h-12 rounded-[12px] text-base"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 required
@@ -2496,7 +2531,6 @@ export function DevicesManager({
                 id="editPaper"
                 type="number"
                 min={0}
-                className="h-12 rounded-[12px] text-base"
                 value={editPaperCapacity}
                 onChange={(e) => setEditPaperCapacity(e.target.value)}
               />
@@ -2505,7 +2539,6 @@ export function DevicesManager({
               <Label htmlFor="editMaintMsg">{t("devices.maintMessage")}</Label>
               <Input
                 id="editMaintMsg"
-                className="h-12 rounded-[12px] text-base"
                 placeholder={t("devices.maintMsgPlaceholder")}
                 value={editMaintMsg}
                 onChange={(e) => setEditMaintMsg(e.target.value)}
@@ -2522,7 +2555,6 @@ export function DevicesManager({
                   type="number"
                   min={1000}
                   step={500}
-                  className="h-12 rounded-[12px] text-base"
                   placeholder={t("devices.followTenantPrice")}
                   value={editPriceOverride}
                   onChange={(e) => setEditPriceOverride(e.target.value)}
@@ -2538,7 +2570,6 @@ export function DevicesManager({
                   type="number"
                   min={1000}
                   step={500}
-                  className="h-12 rounded-[12px] text-base"
                   placeholder={t("devices.followDefault")}
                   value={editReprintPriceOverride}
                   onChange={(e) => setEditReprintPriceOverride(e.target.value)}
@@ -2547,12 +2578,9 @@ export function DevicesManager({
             </div>
 
             <div className="space-y-3">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={editOperatingHoursEnabled}
-                onClick={() => setEditOperatingHoursEnabled((v) => !v)}
-                className="touch-toggle-row"
+              <ToggleRow
+                checked={editOperatingHoursEnabled}
+                onToggle={() => setEditOperatingHoursEnabled((v) => !v)}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Clock className="h-4 w-4 shrink-0 text-primary" />
@@ -2564,16 +2592,7 @@ export function DevicesManager({
                       {t("devices.operatingHoursDesc")}
                     </p>
                   </div>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className={`touch-switch ${
-                    editOperatingHoursEnabled ? "on" : ""
-                  }`}
-                >
-                  <span className="touch-switch-knob" />
-                </span>
-              </button>
+                </div>              </ToggleRow>
 
               {editOperatingHoursEnabled && (
                 <div className="grid grid-cols-2 gap-3">
@@ -2583,7 +2602,6 @@ export function DevicesManager({
                       id="editOpenTime"
                       type="time"
                       required
-                      className="h-12 rounded-[12px] text-base"
                       value={editOpenTime}
                       onChange={(e) => setEditOpenTime(e.target.value)}
                     />
@@ -2594,7 +2612,6 @@ export function DevicesManager({
                       id="editCloseTime"
                       type="time"
                       required
-                      className="h-12 rounded-[12px] text-base"
                       value={editCloseTime}
                       onChange={(e) => setEditCloseTime(e.target.value)}
                     />
@@ -2602,7 +2619,7 @@ export function DevicesManager({
                 </div>
               )}
             </div>
-            <DialogFooter className="gap-2.5">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -2610,7 +2627,8 @@ export function DevicesManager({
               >
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={busyId !== null}>
+              <Button
+ type="submit" disabled={busyId !== null}>
                 {t("common.save")}
               </Button>
             </DialogFooter>
@@ -2652,7 +2670,7 @@ export function DevicesManager({
             <div className="space-y-2">
               <Label htmlFor="remoteCameraSelect">{t("devices.cameraDevice")}</Label>
               <div className="relative">
-                <select
+                <Select
                   id="remoteCameraSelect"
                   value={selectedCameraId}
                   onChange={(e) => {
@@ -2663,7 +2681,6 @@ export function DevicesManager({
                     setSelectedCameraId(nextId);
                     setSelectedCameraLabel(matched?.label ?? "");
                   }}
-                  className="h-12 w-full cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">{t("devices.systemDefaultOption")}</option>
                   {selectedCameraId &&
@@ -2679,11 +2696,7 @@ export function DevicesManager({
                       {cam.label || t("devices.cameraN", { n: idx + 1 })}
                     </option>
                   ))}
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                />
+                </Select>
               </div>
               {(!cameraDevice?.hardware_config?.cameras ||
                 cameraDevice.hardware_config.cameras.length === 0) && (
@@ -2758,7 +2771,7 @@ export function DevicesManager({
               );
             })()}
 
-            <DialogFooter className="gap-2.5 sm:justify-between">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -2779,7 +2792,6 @@ export function DevicesManager({
                 />
                 {busyCommand === "test_camera" ? t("devices.sending") : t("devices.cmdTestCamera")}
               </Button>
-              <div className="flex items-center justify-end gap-2.5">
                 <Button
                   type="button"
                   variant="outline"
@@ -2804,7 +2816,6 @@ export function DevicesManager({
                     t("devices.applyToKiosk")
                   )}
                 </Button>
-              </div>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -2815,7 +2826,7 @@ export function DevicesManager({
         open={Boolean(printerDevice)}
         onOpenChange={(open) => !open && setPrinterDeviceId(null)}
       >
-        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent width="lg">
           <DialogHeader>
             <DialogTitle>{t("devices.printerTitle")}</DialogTitle>
             <DialogDescription>
@@ -2842,12 +2853,9 @@ export function DevicesManager({
               setPrinterDeviceId(null);
             }}
           >
-            <button
-              type="button"
-              role="switch"
-              aria-checked={printerEnabled}
-              onClick={() => setPrinterEnabled((v) => !v)}
-              className="touch-toggle-row"
+            <ToggleRow
+              checked={printerEnabled}
+              onToggle={() => setPrinterEnabled((v) => !v)}
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <Printer className="h-4 w-4 shrink-0 text-primary" />
@@ -2859,23 +2867,15 @@ export function DevicesManager({
                     {t("devices.autoPrintDesc")}
                   </p>
                 </div>
-              </div>
-              <span
-                aria-hidden="true"
-                className={`touch-switch ${printerEnabled ? "on" : ""}`}
-              >
-                <span className="touch-switch-knob" />
-              </span>
-            </button>
+              </div>            </ToggleRow>
 
             <div className="space-y-2">
               <Label htmlFor="remotePrinterSelect">{t("devices.choosePrinter")}</Label>
               <div className="relative">
-                <select
+                <Select
                   id="remotePrinterSelect"
                   value={selectedPrinterName}
                   onChange={(e) => setSelectedPrinterName(e.target.value)}
-                  className="h-12 w-full cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">{t("devices.choosePrinterPlaceholder")}</option>
                   {selectedPrinterName &&
@@ -2891,11 +2891,7 @@ export function DevicesManager({
                       {p.name} {p.isDefault ? t("devices.printerDefault") : ""}
                     </option>
                   ))}
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                />
+                </Select>
               </div>
               {(!printerDevice?.hardware_config?.printers ||
                 printerDevice.hardware_config.printers.length === 0) && (
@@ -2964,7 +2960,7 @@ export function DevicesManager({
                               {opt.label}
                             </Label>
                             <div className="relative">
-                              <select
+                              <Select
                                 id={`remote-printer-opt-${opt.key}`}
                                 value={currentVal}
                                 onChange={(e) => {
@@ -2984,7 +2980,6 @@ export function DevicesManager({
                                     };
                                   });
                                 }}
-                                className="h-10 w-full cursor-pointer appearance-none truncate rounded-[10px] border border-input bg-background pl-3 pr-8 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <option value="">
                                   {defaultLabel
@@ -2996,11 +2991,7 @@ export function DevicesManager({
                                     {c.label}
                                   </option>
                                 ))}
-                              </select>
-                              <ChevronDown
-                                aria-hidden="true"
-                                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                              />
+                              </Select>
                             </div>
                           </div>
                         );
@@ -3011,7 +3002,7 @@ export function DevicesManager({
               </div>
             )}
 
-            <DialogFooter className="gap-2.5 sm:justify-between">
+            <DialogFooter>
               {selectedPrinterName ? (
                 <Button
                   type="button"
@@ -3032,7 +3023,6 @@ export function DevicesManager({
               ) : (
                 <span />
               )}
-              <div className="flex items-center justify-end gap-2.5">
                 <Button
                   type="button"
                   variant="outline"
@@ -3057,7 +3047,6 @@ export function DevicesManager({
                     t("devices.applyToKiosk")
                   )}
                 </Button>
-              </div>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -3070,7 +3059,7 @@ export function DevicesManager({
           if (!open) setExportDeviceId(null);
         }}
       >
-        <DialogContent className="sm:max-w-[480px]">
+        <DialogContent width="lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <SlidersHorizontal className="h-5 w-5 text-primary" />
@@ -3100,7 +3089,7 @@ export function DevicesManager({
               <div className="space-y-1.5">
                 <Label htmlFor="exportDefaultFormat">{t("devices.format")}</Label>
                 <div className="relative">
-                  <select
+                  <Select
                     id="exportDefaultFormat"
                     value={exportDraft.format}
                     onChange={(e) =>
@@ -3109,22 +3098,17 @@ export function DevicesManager({
                         format: e.target.value === "jpeg" ? "jpeg" : "png",
                       }))
                     }
-                    className="h-11 w-full cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="png">PNG</option>
                     <option value="jpeg">JPEG</option>
-                  </select>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  />
+                  </Select>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="exportDefaultPpi">{t("devices.qualityPpi")}</Label>
                 <div className="relative">
-                  <select
+                  <Select
                     id="exportDefaultPpi"
                     value={exportDraft.ppi}
                     onChange={(e) => {
@@ -3134,16 +3118,11 @@ export function DevicesManager({
                         ppi: val === 150 || val === 600 ? val : 300,
                       }));
                     }}
-                    className="h-11 w-full cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value={150}>150 PPI</option>
                     <option value={300}>300 PPI</option>
                     <option value={600}>600 PPI</option>
-                  </select>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  />
+                  </Select>
                 </div>
               </div>
             </div>
@@ -3151,7 +3130,7 @@ export function DevicesManager({
             <div className="space-y-1.5">
               <Label htmlFor="exportDefaultColorMode">{t("devices.colorMode")}</Label>
               <div className="relative">
-                <select
+                <Select
                   id="exportDefaultColorMode"
                   value={exportDraft.colorMode}
                   onChange={(e) =>
@@ -3160,23 +3139,16 @@ export function DevicesManager({
                       colorMode: e.target.value === "cmyk" ? "cmyk" : "rgb",
                     }))
                   }
-                  className="h-11 w-full cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="rgb">{t("devices.rgbDigital")}</option>
                   <option value="cmyk">{t("devices.cmykPrint")}</option>
-                </select>
-                <ChevronDown
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                />
+                </Select>
               </div>
             </div>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={exportDraft.includeBleed}
-              onClick={() =>
+            <ToggleRow
+              checked={exportDraft.includeBleed}
+              onToggle={() =>
                 setExportDraft((prev) => ({
                   ...prev,
                   includeBleed: !prev.includeBleed,
@@ -3191,14 +3163,7 @@ export function DevicesManager({
                 <p className="text-xs text-muted-foreground">
                   {t("devices.includeBleedDesc")}
                 </p>
-              </div>
-              <span
-                aria-hidden="true"
-                className={`touch-switch ${exportDraft.includeBleed ? "on" : ""}`}
-              >
-                <span className="touch-switch-knob" />
-              </span>
-            </button>
+              </div>            </ToggleRow>
 
             {exportDraft.includeBleed && (
               <div className="grid grid-cols-1 gap-3.5 rounded-[12px] border border-border bg-secondary/40 p-3.5 sm:grid-cols-2">
@@ -3232,10 +3197,14 @@ export function DevicesManager({
                           bleedColor: e.target.value,
                         }))
                       }
-                      className="h-10 w-12 shrink-0 cursor-pointer rounded-[10px] border border-input bg-background p-1"
+                      className="size-10 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-full border border-input bg-transparent p-0 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
                     />
                     <Input
                       type="text"
+                      aria-label={t("devices.bleedColor")}
+                      clearable={false}
+                      className="min-w-0 flex-1"
+                      inputClassName="font-mono"
                       value={exportDraft.bleedColor}
                       onChange={(e) =>
                         setExportDraft((prev) => ({
@@ -3249,7 +3218,7 @@ export function DevicesManager({
               </div>
             )}
 
-            <DialogFooter className="gap-2.5 sm:justify-between">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -3257,7 +3226,6 @@ export function DevicesManager({
               >
                 {t("devices.resetDefault")}
               </Button>
-              <div className="flex items-center justify-end gap-2.5">
                 <Button
                   type="button"
                   variant="outline"
@@ -3282,7 +3250,6 @@ export function DevicesManager({
                     t("devices.applyToKiosk")
                   )}
                 </Button>
-              </div>
             </DialogFooter>
           </form>
         </DialogContent>

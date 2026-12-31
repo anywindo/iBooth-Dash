@@ -92,9 +92,9 @@ export function SidebarItem({
   onClick?: () => void;
 }) {
   const classes = cn(
-    "flex min-h-[36px] w-full flex-col justify-center gap-1 rounded-[10px] px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+    "flex min-h-[36px] w-full flex-col justify-center gap-1 rounded-full px-3 py-2 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
     active
-      ? "ui-sidebar-item-active bg-[var(--accent-bg)]"
+      ? "ui-sidebar-item-active bg-(--accent-bg)"
       : "hover:bg-secondary/80",
     className
   );

@@ -1,10 +1,11 @@
 "use client";
 
+import { ControlRow } from "@/components/ui/glass-context";
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
-  ChevronDown,
   FileText,
   Loader2,
   MonitorSmartphone,
@@ -278,9 +279,10 @@ export function KioskTermsManager({
 
   return (
     <div className="flex flex-col gap-6 pb-10">
-      <div className="flex flex-col gap-3 rounded-[16px] border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+      <ControlRow size="lg">
+      <div className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
             <span
               className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                 onlineSelected ? "bg-[hsl(var(--ok-fg))]" : "bg-muted-foreground/40"
@@ -288,11 +290,11 @@ export function KioskTermsManager({
             />
             {t("kioskShared.targetDevice")}
           </div>
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-            <select
+          <div className="relative min-w-[220px] flex-1 sm:min-w-[260px] sm:max-w-xs">
+            <Select
+              aria-label={t("kioskShared.targetDevice")}
               value={selectedDevice?.id ?? ""}
               onChange={(e) => handleSelectDevice(e.target.value)}
-              className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {devices.map((d) => {
                 const online = isDeviceOnline(d.last_seen_at);
@@ -307,11 +309,7 @@ export function KioskTermsManager({
                   </option>
                 );
               })}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            />
+            </Select>
           </div>
           {!hasKioskSnapshot && (
             <span className="text-xs text-muted-foreground">
@@ -356,6 +354,7 @@ export function KioskTermsManager({
           </Button>
         </div>
       </div>
+      </ControlRow>
 
       <HigSettingsSection
         title={t("kioskTerms.sectionTitle")}
@@ -400,7 +399,7 @@ export function KioskTermsManager({
                 onChange={(e) =>
                   updateField("customTermsMarkdown", e.target.value)
                 }
-                className="w-full rounded-[10px] border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full rounded-[10px] border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               />
             </HigSettingsRow>
           </>
@@ -408,7 +407,7 @@ export function KioskTermsManager({
       </HigSettingsSection>
 
       {isDirty && (
-        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-primary/30 bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+        <div className="sticky bottom-[calc(88px+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-[20px] md:bottom-4 border border-primary/30 bg-card/95 px-4 py-3 shadow-lg backdrop-blur-sm">
           <p className="text-sm font-semibold text-foreground">
             {t("kioskTerms.unsavedBefore")}{" "}
             <span className="text-primary">{selectedDevice?.device_name}</span>

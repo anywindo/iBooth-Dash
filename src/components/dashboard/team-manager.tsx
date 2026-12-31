@@ -1,5 +1,7 @@
 "use client";
 
+import { ControlRow } from "@/components/ui/glass-context";
+import { Select } from "@/components/ui/select";
 import { useState } from "react";
 import type { TenantRole } from "@/types/database";
 import { Button } from "@/components/ui/button";
@@ -134,6 +136,7 @@ export function TeamManager({
 
       {isOwner && (
         <HigSettingsRow stacked>
+          <ControlRow size="lg">
           <form
             onSubmit={handleInvite}
             className="flex flex-col gap-2 sm:flex-row sm:items-center"
@@ -142,24 +145,26 @@ export function TeamManager({
               type="email"
               required
               placeholder={t("team.emailPlaceholder")}
+              aria-label={t("team.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="flex-1"
+              className="min-w-0 sm:flex-1"
             />
-            <select
+            <Select
               aria-label={t("team.roleAria")}
+              className="sm:w-40"
               value={role}
               onChange={(e) => setRole(e.target.value as TenantRole)}
-              className="h-10 rounded-[8px] border border-input bg-background px-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="admin">{t("team.admin")}</option>
               <option value="owner">{t("team.owner")}</option>
-            </select>
+            </Select>
             <Button type="submit" disabled={busy} className="shrink-0">
               <UserPlus className="h-4 w-4" />
               {busy ? t("team.inviting") : t("team.addMember")}
             </Button>
           </form>
+          </ControlRow>
         </HigSettingsRow>
       )}
     </HigSettingsSection>

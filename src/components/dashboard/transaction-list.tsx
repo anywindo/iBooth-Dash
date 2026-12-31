@@ -1,5 +1,7 @@
 "use client";
 
+import { ControlRow } from "@/components/ui/glass-context";
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { formatIdr } from "@/lib/utils";
@@ -33,7 +35,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  ChevronDown,
   Download,
   RefreshCw,
   Search,
@@ -377,25 +378,24 @@ export function TransactionList({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-[12px] border border-border bg-card p-4">
+      <div className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-4">
+        <ControlRow size="lg">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full lg:max-w-xs">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={t("transactions.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-12 rounded-[12px] pl-11 text-sm"
+              start={<Search aria-hidden="true" />}
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <select
+            <div className="relative w-full sm:w-48">
+              <Select
                 aria-label={t("transactions.filterDeviceAria")}
                 value={deviceFilter}
                 onChange={(e) => setDeviceFilter(e.target.value)}
-                className="h-12 cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="all">{t("transactions.allDevices")}</option>
                 {devices.map((d) => (
@@ -404,30 +404,21 @@ export function TransactionList({
                   </option>
                 ))}
                 <option value="unbound">{t("transactions.unboundDevice")}</option>
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              />
+              </Select>
             </div>
 
-            <div className="relative">
-              <select
+            <div className="relative w-full sm:w-48">
+              <Select
                 aria-label={t("transactions.filterTypeAria")}
                 value={typeFilter}
                 onChange={(e) =>
                   setTypeFilter(e.target.value as "all" | TransactionType)
                 }
-                className="h-12 cursor-pointer appearance-none rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="all">{t("transactions.allTypes")}</option>
                 <option value="session">{t("transactions.sessionPhoto")}</option>
                 <option value="reprint">{t("transactions.reprint")}</option>
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              />
+              </Select>
             </div>
 
             <Button
@@ -441,31 +432,27 @@ export function TransactionList({
             </Button>
           </div>
         </div>
+        </ControlRow>
 
-        <div className="flex flex-wrap gap-2">
-          {STATUS_FILTERS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setStatusFilter(value)}
-              className={`touch-filter-pill tabular-nums ${
-                statusFilter === value ? "is-active" : ""
-              }`}
-            >
-              {statusFilterLabels[value]} ({statusCounts[value]})
-            </button>
-          ))}
-        </div>
+        <HigSegmented
+          ariaLabel={t("common.filters")}
+          size="md"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={STATUS_FILTERS.map((value) => ({
+            value,
+            label: `${statusFilterLabels[value]} (${statusCounts[value]})`,
+          }))}
+        />
 
         <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="max-w-full overflow-x-auto">
-            <HigSegmented
-              ariaLabel={t("transactions.dateRangeAria")}
-              value={datePreset}
-              onChange={setDatePreset}
-              options={datePresetOptions}
-            />
-          </div>
+          <HigSegmented
+            ariaLabel={t("transactions.dateRangeAria")}
+            size="md"
+            value={datePreset}
+            onChange={setDatePreset}
+            options={datePresetOptions}
+          />
 
           <p className="text-xs font-medium text-muted-foreground tabular-nums">
             {t("transactions.summary", {
@@ -486,7 +473,7 @@ export function TransactionList({
               aria-label={t("transactions.fromDateAria")}
               value={customFrom}
               onChange={(e) => setCustomFrom(e.target.value)}
-              className="h-10 w-auto rounded-[10px] text-xs"
+              className="w-44"
             />
             <span className="text-xs text-muted-foreground">
               {t("transactions.dateTo")}
@@ -496,7 +483,7 @@ export function TransactionList({
               aria-label={t("transactions.toDateAria")}
               value={customTo}
               onChange={(e) => setCustomTo(e.target.value)}
-              className="h-10 w-auto rounded-[10px] text-xs"
+              className="w-44"
             />
           </div>
         )}
@@ -687,7 +674,7 @@ export function TransactionList({
           if (!open) setSelectedTx(null);
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent width="lg">
           <DialogHeader>
             <DialogTitle>{t("transactions.detailTitle")}</DialogTitle>
             <DialogDescription className="font-mono text-xs">

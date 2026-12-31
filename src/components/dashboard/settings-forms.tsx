@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
 import { useI18n, useT } from "@/components/i18n-provider";
 import { Bell, Check, Copy, KeyRound, Store, Webhook } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 function digitsOnly(value: string) {
   return value.replace(/\D/g, "");
@@ -45,33 +44,21 @@ function SettingsNumberField({
   required?: boolean;
 }) {
   return (
-    <div className="flex h-10 w-full items-center overflow-hidden rounded-[8px] border border-input bg-background focus-within:border-primary focus-within:ring-[3px] focus-within:ring-[var(--accent-bg)] sm:w-64">
-      {prefix ? (
-        <span className="shrink-0 pl-3.5 text-sm font-semibold text-muted-foreground">
-          {prefix}
-        </span>
-      ) : null}
-      <Input
-        id={id}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        required={required}
-        placeholder={placeholder}
-        value={formatGroupedNumber(value, locale)}
-        onChange={(e) => onChange(digitsOnly(e.target.value))}
-        className={cn(
-          "h-full rounded-none border-0 bg-transparent px-2.5 text-right tabular-nums shadow-none focus-visible:border-transparent focus-visible:ring-0",
-          prefix ? "pl-2" : "pl-3.5",
-          suffix ? "pr-2" : "pr-3.5"
-        )}
-      />
-      {suffix ? (
-        <span className="shrink-0 pr-3.5 text-sm font-semibold text-muted-foreground">
-          {suffix}
-        </span>
-      ) : null}
-    </div>
+    <Input
+      id={id}
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      required={required}
+      placeholder={placeholder}
+      value={formatGroupedNumber(value, locale)}
+      onChange={(e) => onChange(digitsOnly(e.target.value))}
+      clearable={false}
+      start={prefix ? <span className="whitespace-nowrap text-sm font-semibold">{prefix}</span> : undefined}
+      end={suffix ? <span className="whitespace-nowrap text-sm font-semibold">{suffix}</span> : undefined}
+      className="sm:w-64"
+      inputClassName="text-right tabular-nums"
+    />
   );
 }
 
@@ -144,7 +131,7 @@ export function MerchantSettingsForm({
             required
             value={merchantName}
             onChange={(e) => setMerchantName(e.target.value)}
-            className="w-full sm:w-64"
+            className="sm:w-64"
           />
         </HigSettingsRow>
 
@@ -357,7 +344,7 @@ export function MidtransSettingsForm({
               placeholder="G123456789"
               value={merchantId}
               onChange={(e) => setMerchantId(e.target.value)}
-              className="w-full sm:w-64"
+              className="sm:w-64"
             />
           </HigSettingsRow>
 
@@ -381,7 +368,7 @@ export function MidtransSettingsForm({
               }
               value={serverKey}
               onChange={(e) => setServerKey(e.target.value)}
-              className="w-full sm:w-64"
+              className="sm:w-64"
             />
           </HigSettingsRow>
 
@@ -414,7 +401,7 @@ export function MidtransSettingsForm({
               disabled={!canManagePayment}
               value={accountPassword}
               onChange={(e) => setAccountPassword(e.target.value)}
-              className="w-full sm:w-64"
+              className="sm:w-64"
             />
           </HigSettingsRow>
 
@@ -453,7 +440,13 @@ export function MidtransSettingsForm({
           stacked
         >
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Input readOnly value={webhookUrl} className="font-mono text-xs" />
+            <Input
+              readOnly
+              aria-label={t("settingsForms.paymentNotificationUrl")}
+              value={webhookUrl}
+              className="min-w-0 sm:flex-1"
+              inputClassName="font-mono"
+            />
             <Button
               type="button"
               variant="outline"
@@ -590,7 +583,7 @@ export function AlertSettingsForm({
             placeholder="https://api.telegram.org/bot.../sendMessage"
             value={alertWebhookUrl}
             onChange={(e) => setAlertWebhookUrl(e.target.value)}
-            className="w-full sm:w-72"
+            className="sm:w-72"
           />
         </HigSettingsRow>
 
@@ -604,7 +597,7 @@ export function AlertSettingsForm({
             placeholder="-1001234567890"
             value={alertTelegramChatId}
             onChange={(e) => setAlertTelegramChatId(e.target.value)}
-            className="w-full sm:w-48"
+            className="sm:w-48"
           />
         </HigSettingsRow>
 
@@ -620,7 +613,8 @@ export function AlertSettingsForm({
             max={500}
             value={alertLowPaperThreshold}
             onChange={(e) => setAlertLowPaperThreshold(e.target.value)}
-            className="w-full tabular-nums sm:w-32"
+            className="sm:w-32"
+            inputClassName="tabular-nums"
           />
         </HigSettingsRow>
 

@@ -58,8 +58,10 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
-        <I18nProvider initialLocale={locale}>{children}</I18nProvider>
-        <Toast />
+        <I18nProvider initialLocale={locale}>
+          {children}
+          <Toast />
+        </I18nProvider>
       </body>
     </html>
   );

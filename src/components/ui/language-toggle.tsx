@@ -2,25 +2,38 @@
 
 import { Languages } from "lucide-react";
 import { useI18n } from "@/components/i18n-provider";
-import { cn } from "@/lib/utils";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
+import { GlassButtonGroupItem } from "@/components/liquid-glass/glass-button-group";
 
-export function LanguageToggle({ className }: { className?: string }) {
+export function LanguageToggle({
+  className,
+  grouped = false,
+}: {
+  className?: string;
+  /** Renders as an item of the GlassButtonGroup around it. */
+  grouped?: boolean;
+}) {
   const { locale, setLocale, t } = useI18n();
   const nextLocale = locale === "id" ? "en" : "id";
+  const code = locale === "id" ? "ID" : "EN";
+  const props = {
+    onClick: () => setLocale(nextLocale),
+    "aria-label": t("common.switchLanguage"),
+    title: t("common.switchLanguage"),
+    className,
+  };
 
+  if (grouped) {
+    return (
+      <GlassButtonGroupItem {...props}>
+        <Languages aria-hidden="true" />
+        {code}
+      </GlassButtonGroupItem>
+    );
+  }
   return (
-    <button
-      type="button"
-      onClick={() => setLocale(nextLocale)}
-      aria-label={t("common.switchLanguage")}
-      title={t("common.switchLanguage")}
-      className={cn(
-        "inline-flex h-10 items-center justify-center gap-1 rounded-[10px] px-2.5 text-xs font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        className
-      )}
-    >
-      <Languages className="h-[18px] w-[18px]" aria-hidden="true" />
-      <span>{locale === "id" ? "ID" : "EN"}</span>
-    </button>
+    <GlassButton {...props} icon={<Languages aria-hidden="true" />} iconPosition="start">
+      {code}
+    </GlassButton>
   );
 }

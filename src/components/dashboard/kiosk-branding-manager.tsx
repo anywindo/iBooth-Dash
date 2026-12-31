@@ -1,17 +1,19 @@
 "use client";
 
+import { FileButton } from "@/components/ui/file-button";
+import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
+import { ControlRow, GLASS_ACCENT } from "@/components/ui/glass-context";
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
-  ChevronDown,
   Eye,
   Loader2,
   MonitorSmartphone,
   RotateCcw,
   Save,
   Trash2,
-  Upload,
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
@@ -414,9 +416,10 @@ export function KioskBrandingManager({
   return (
     <div className="flex flex-col gap-6 pb-10">
       {/* Device Target Bar */}
-      <div className="flex flex-col gap-3 rounded-[16px] border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+      <ControlRow size="lg">
+      <div className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
             <span
               className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                 onlineSelected
@@ -426,11 +429,11 @@ export function KioskBrandingManager({
             />
             {t("kioskShared.targetDevice")}
           </div>
-          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-            <select
+          <div className="relative min-w-[220px] flex-1 sm:min-w-[260px] sm:max-w-xs">
+            <Select
+              aria-label={t("kioskShared.targetDevice")}
               value={selectedDevice?.id ?? ""}
               onChange={(e) => handleSelectDevice(e.target.value)}
-              className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {devices.map((d) => {
                 const online = isDeviceOnline(d.last_seen_at);
@@ -445,11 +448,7 @@ export function KioskBrandingManager({
                   </option>
                 );
               })}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            />
+            </Select>
           </div>
           {!hasBrandingSnapshot && (
             <span className="text-xs text-muted-foreground">
@@ -494,6 +493,7 @@ export function KioskBrandingManager({
           </Button>
         </div>
       </div>
+      </ControlRow>
 
       {/* 1. LAYAR SAMBUTAN KIOSK */}
       <HigSettingsSection
@@ -581,16 +581,9 @@ export function KioskBrandingManager({
 
         <HigSettingsRow label={t("kioskBranding.customLogo")}>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-input bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary">
-              <Upload className="h-3.5 w-3.5" />
+            <FileButton accept="image/*" onChange={(e) => handleImageUpload(e, "welcomeLogoUrl")}>
               {t("kioskBranding.uploadLogo")}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleImageUpload(e, "welcomeLogoUrl")}
-              />
-            </label>
+            </FileButton>
             {draft.welcomeLogoUrl && (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -618,7 +611,7 @@ export function KioskBrandingManager({
           label={t("kioskBranding.bgType")}
         >
           <div className="relative w-full sm:w-64">
-            <select
+            <Select
               id="branding-welcome-bg-type"
               value={draft.welcomeBackgroundType}
               onChange={(e) =>
@@ -627,15 +620,10 @@ export function KioskBrandingManager({
                   e.target.value === "color" ? "color" : "image"
                 )
               }
-              className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="color">{t("kioskBranding.bgSolid")}</option>
               <option value="image">{t("kioskBranding.bgImage")}</option>
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            />
+            </Select>
           </div>
         </HigSettingsRow>
 
@@ -648,10 +636,13 @@ export function KioskBrandingManager({
               onChange={(e) =>
                 updateField("welcomeBackgroundColor", e.target.value)
               }
-              className="h-10 w-12 shrink-0 cursor-pointer rounded-[10px] border border-input bg-background p-1"
+              className="size-10 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-full border border-input bg-transparent p-0 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
             />
             <Input
               type="text"
+              aria-label={t("kioskBranding.bgColor")}
+              clearable={false}
+              inputClassName="font-mono"
               value={draft.welcomeBackgroundColor}
               onChange={(e) =>
                 updateField("welcomeBackgroundColor", e.target.value)
@@ -669,10 +660,13 @@ export function KioskBrandingManager({
               onChange={(e) =>
                 updateField("welcomeAccentColor", e.target.value)
               }
-              className="h-10 w-12 shrink-0 cursor-pointer rounded-[10px] border border-input bg-background p-1"
+              className="size-10 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-full border border-input bg-transparent p-0 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
             />
             <Input
               type="text"
+              aria-label={t("kioskBranding.accentColor")}
+              clearable={false}
+              inputClassName="font-mono"
               value={draft.welcomeAccentColor}
               onChange={(e) =>
                 updateField("welcomeAccentColor", e.target.value)
@@ -688,10 +682,13 @@ export function KioskBrandingManager({
               type="color"
               value={draft.welcomeTextColor}
               onChange={(e) => updateField("welcomeTextColor", e.target.value)}
-              className="h-10 w-12 shrink-0 cursor-pointer rounded-[10px] border border-input bg-background p-1"
+              className="size-10 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-full border border-input bg-transparent p-0 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
             />
             <Input
               type="text"
+              aria-label={t("kioskBranding.textColor")}
+              clearable={false}
+              inputClassName="font-mono"
               value={draft.welcomeTextColor}
               onChange={(e) => updateField("welcomeTextColor", e.target.value)}
             />
@@ -702,18 +699,9 @@ export function KioskBrandingManager({
           <>
             <HigSettingsRow label={t("kioskBranding.bgImageLabel")}>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-input bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary">
-                  <Upload className="h-3.5 w-3.5" />
+                <FileButton accept="image/*" onChange={(e) => handleImageUpload(e, "welcomeBackgroundImage")}>
                   {t("kioskBranding.uploadImage")}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) =>
-                      handleImageUpload(e, "welcomeBackgroundImage")
-                    }
-                  />
-                </label>
+                </FileButton>
                 {draft.welcomeBackgroundImage && (
                   <>
                     {draft.welcomeBackgroundImage.startsWith("data:") ||
@@ -743,23 +731,20 @@ export function KioskBrandingManager({
             </HigSettingsRow>
 
             <HigSettingsRow
-              htmlFor="branding-welcome-overlay"
               label={t("kioskBranding.overlayDarkness", { percent: overlayPercent })}
             >
               <div className="w-full sm:w-64">
-                <input
-                  id="branding-welcome-overlay"
-                  type="range"
+                <RangeSlider
+                  label={t("kioskBranding.overlayDarkness", { percent: overlayPercent })}
+                  color={GLASS_ACCENT}
+                  size="sm"
+                  showValue={false}
                   min={0}
                   max={100}
                   value={overlayPercent}
-                  onChange={(e) =>
-                    updateField(
-                      "welcomeOverlayOpacity",
-                      Math.round(Number(e.target.value)) / 100
-                    )
+                  onChange={(next) =>
+                    updateField("welcomeOverlayOpacity", Math.round(next) / 100)
                   }
-                  className="w-full accent-primary"
                 />
               </div>
             </HigSettingsRow>
@@ -808,7 +793,7 @@ export function KioskBrandingManager({
 
         <HigSettingsRow htmlFor="branding-main-theme" label={t("kioskBranding.themeLabel")}>
           <div className="relative w-full sm:w-64">
-            <select
+            <Select
               id="branding-main-theme"
               value={draft.mainUiTheme}
               onChange={(e) => {
@@ -818,31 +803,19 @@ export function KioskBrandingManager({
                   v === "light" || v === "dark" ? v : "inherit"
                 );
               }}
-              className="h-10 w-full cursor-pointer appearance-none rounded-[10px] border border-input bg-background pl-3 pr-9 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="inherit">{t("kioskBranding.themeInherit")}</option>
               <option value="light">{t("kioskBranding.themeLight")}</option>
               <option value="dark">{t("kioskBranding.themeDark")}</option>
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            />
+            </Select>
           </div>
         </HigSettingsRow>
 
         <HigSettingsRow label={t("kioskBranding.headerLogo")}>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-input bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary">
-              <Upload className="h-3.5 w-3.5" />
+            <FileButton accept="image/*" onChange={(e) => handleImageUpload(e, "mainUiLogoUrl")}>
               {t("kioskBranding.uploadLogo")}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleImageUpload(e, "mainUiLogoUrl")}
-              />
-            </label>
+            </FileButton>
             {draft.mainUiLogoUrl && (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -869,7 +842,7 @@ export function KioskBrandingManager({
 
       {/* Bottom Save Bar */}
       {isDirty && (
-        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-primary/30 bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+        <div className="sticky bottom-[calc(88px+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-[20px] md:bottom-4 border border-primary/30 bg-card/95 px-4 py-3 shadow-lg backdrop-blur-sm">
           <p className="text-sm font-semibold text-foreground">
             {t("kioskBranding.unsavedBefore")}{" "}
             <span className="text-primary">{selectedDevice?.device_name}</span>
@@ -908,7 +881,7 @@ export function KioskBrandingManager({
 
       {/* Welcome Screen Preview Modal */}
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="sm:max-w-[540px]">
+        <DialogContent width="lg">
           <DialogHeader>
             <DialogTitle>{t("kioskBranding.previewTitle")}</DialogTitle>
             <DialogDescription>
@@ -960,7 +933,7 @@ export function KioskBrandingManager({
                   "Tap anywhere to start your photo session"}
               </p>
               <span
-                className="mt-2 inline-flex items-center rounded-full px-5 py-2.5 text-sm font-bold text-white shadow"
+                className="mt-2 inline-flex items-center rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-sm"
                 style={{
                   backgroundColor: draft.welcomeAccentColor || "#6d28d9",
                 }}

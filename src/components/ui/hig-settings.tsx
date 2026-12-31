@@ -1,5 +1,8 @@
 "use client";
 
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
+import { useControlSize } from "@/components/ui/glass-context";
+import { Switch } from "@/components/ui/switch";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -112,11 +115,14 @@ export function HigSettingsRow({
   className?: string;
 }) {
   const LabelTag = htmlFor ? "label" : "span";
+  const holdsSwitch =
+    React.isValidElement(children) && children.type === HigSwitch;
 
   return (
     <div
       className={cn(
         "hig-row",
+        holdsSwitch && !stacked && "hig-row--inline",
         stacked && "hig-row--stacked",
         align === "start" && "hig-row--align-start",
         className
@@ -155,7 +161,9 @@ export function HigSettingsRow({
             "flex shrink-0 items-center gap-2",
             stacked
               ? "w-full flex-col items-stretch justify-start"
-              : "w-full justify-start sm:w-auto sm:justify-end"
+              : holdsSwitch
+                ? "justify-end"
+                : "w-full justify-start sm:w-auto sm:justify-end"
           )}
         >
           {children}
@@ -180,36 +188,17 @@ export function HigSegmented<T extends string>({
   className?: string;
   size?: "sm" | "md";
 }) {
-  const isToolbar = size === "md";
+  const rowSize = useControlSize();
   return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className={cn("hig-segmented", isToolbar && "h-10", className)}
-    >
-      {options.map((opt) => {
-        const active = opt.value === value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(opt.value)}
-            className={cn(
-              "rounded-[7px] font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isToolbar
-                ? "h-full px-3.5 text-sm"
-                : "px-3 py-1.5 text-xs",
-              active
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
+    <div className={cn("no-scrollbar -m-1 max-w-[calc(100%+0.5rem)] overflow-x-auto p-1", className)}>
+      <GlassTabs
+        aria-label={ariaLabel ?? ""}
+        options={options}
+        value={value}
+        onValueChange={onChange}
+        size={rowSize === "lg" ? "lg" : size === "md" ? "md" : "sm"}
+        className="capitalize"
+      />
     </div>
   );
 }
@@ -228,21 +217,12 @@ export function HigSwitch({
   ariaLabel?: string;
 }) {
   return (
-    <button
+    <Switch
       id={id}
-      type="button"
-      role="switch"
-      aria-checked={Boolean(checked)}
-      aria-label={ariaLabel}
+      checked={Boolean(checked)}
+      onCheckedChange={onChange}
       disabled={disabled}
-      className={cn("hig-switch", checked && "is-checked")}
-      onClick={() => {
-        if (!disabled && onChange) {
-          onChange(!checked);
-        }
-      }}
-    >
-      <span className="hig-switch-thumb" />
-    </button>
+      aria-label={ariaLabel}
+    />
   );
 }

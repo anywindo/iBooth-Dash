@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   CreditCard,
@@ -12,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useT } from "@/components/i18n-provider";
-import { cn } from "@/lib/utils";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 
 const SETTINGS_TABS: Array<{
   href: string;
@@ -50,46 +49,38 @@ const SETTINGS_TABS: Array<{
 
 export function SettingsMobileTabs() {
   const pathname = usePathname();
+  const router = useRouter();
   const t = useT();
-  const activeTabRef = useRef<HTMLAnchorElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const active =
+    SETTINGS_TABS.find((tab) =>
+      tab.exact
+        ? pathname === tab.href
+        : pathname === tab.href || pathname.startsWith(`${tab.href}/`)
+    )?.href ?? SETTINGS_TABS[0].href;
 
   useEffect(() => {
-    activeTabRef.current?.scrollIntoView({
-      behavior: "smooth",
-      inline: "center",
-      block: "nearest",
-    });
-  }, [pathname]);
+    navRef.current
+      ?.querySelector('[aria-selected="true"], [aria-checked="true"], [data-selected], [data-checked]')
+      ?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [active]);
 
   return (
     <nav
+      ref={navRef}
       aria-label={t("nav.settingsSubmenu")}
-      className="no-scrollbar -mx-4 mb-5 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 md:hidden"
+      className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 py-1 md:hidden"
     >
-      {SETTINGS_TABS.map((tab) => {
-        const Icon = tab.icon;
-        const active = tab.exact
-          ? pathname === tab.href
-          : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-
-        return (
-          <Link
-            key={tab.href}
-            ref={active ? activeTabRef : undefined}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "touch-target inline-flex min-h-[40px] shrink-0 snap-center items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active
-                ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
-            )}
-          >
-            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{t(tab.labelKey)}</span>
-          </Link>
-        );
-      })}
+      <GlassTabs
+        aria-label={t("nav.settingsSubmenu")}
+        value={active}
+        onValueChange={(href) => router.push(href)}
+        options={SETTINGS_TABS.map(({ href, labelKey, icon: Icon }) => ({
+          value: href,
+          label: t(labelKey),
+          icon: <Icon aria-hidden="true" />,
+        }))}
+      />
     </nav>
   );
 }

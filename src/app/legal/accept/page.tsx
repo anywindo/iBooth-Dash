@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -68,7 +69,7 @@ export default function LegalAcceptPage() {
   return (
     <form
       onSubmit={handleAccept}
-      className="rounded-[20px] border border-border/80 bg-card px-5 py-6 shadow-sm sm:px-8"
+      className="rounded-[20px] border border-border/80 bg-card px-5 py-6 shadow-xs sm:px-8"
     >
       <h1 className="m-0 text-[26px] font-extrabold tracking-[-0.03em] text-foreground">
         {t("legal.acceptTitle")}
@@ -92,25 +93,21 @@ export default function LegalAcceptPage() {
         ))}
       </ul>
 
-      <label className="mt-5 flex cursor-pointer items-start gap-2.5 text-sm text-foreground">
-        <input
-          type="checkbox"
-          checked={ageConfirmed}
-          onChange={(e) => setAgeConfirmed(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-input accent-[#6000ff]"
-        />
-        <span>{t("legal.ageConfirm")}</span>
-      </label>
+      <Checkbox
+        checked={ageConfirmed}
+        onCheckedChange={setAgeConfirmed}
+        className="mt-5 text-sm text-foreground"
+      >
+        {t("legal.ageConfirm")}
+      </Checkbox>
 
-      <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-sm text-foreground">
-        <input
-          type="checkbox"
-          checked={legalAccepted}
-          onChange={(e) => setLegalAccepted(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-input accent-[#6000ff]"
-        />
-        <span>{t("legal.acceptAll")}</span>
-      </label>
+      <Checkbox
+        checked={legalAccepted}
+        onCheckedChange={setLegalAccepted}
+        className="mt-3 text-sm text-foreground"
+      >
+        {t("legal.acceptAll")}
+      </Checkbox>
 
       {error && (
         <p role="alert" className="mt-4 text-sm text-destructive">
@@ -120,7 +117,8 @@ export default function LegalAcceptPage() {
 
       <Button
         type="submit"
-        className="mt-5 h-12 w-full rounded-[12px]"
+        size="lg"
+        className="mt-5 w-full"
         disabled={saving || !ageConfirmed || !legalAccepted}
       >
         {saving ? t("common.saving") : t("legal.acceptSubmit")}

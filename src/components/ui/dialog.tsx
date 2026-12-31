@@ -1,111 +1,155 @@
 "use client";
 
 import * as React from "react";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from "@/components/liquid-glass/glass-dialog";
 import { useT } from "@/components/i18n-provider";
+import { ControlRow } from "@/components/ui/glass-context";
 import { cn } from "@/lib/utils";
 
-const Dialog = DialogPrimitive.Root;
-const DialogTrigger = DialogPrimitive.Trigger;
-const DialogPortal = DialogPrimitive.Portal;
-const DialogClose = DialogPrimitive.Close;
+const DialogState = React.createContext({ open: false });
 
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Overlay
-    ref={ref}
-    className={cn(
-      "fixed inset-0 z-50 bg-black/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out",
-      className
-    )}
-    {...props}
-  />
-));
-DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
-
-const DialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
-  const t = useT();
+function Dialog({
+  open,
+  onOpenChange,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: React.ReactNode;
+}) {
+  const state = React.useMemo(() => ({ open }), [open]);
   return (
-    <DialogPortal>
-      <DialogOverlay />
-      <DialogPrimitive.Content
-        ref={ref}
-        className={cn(
-          "fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[16px] border border-border bg-card p-6 duration-200",
-          className
+    <GlassDialog open={open} onOpenChange={(next) => onOpenChange(next)}>
+      <DialogState.Provider value={state}>{children}</DialogState.Provider>
+    </GlassDialog>
+  );
+}
+
+type Width = "md" | "lg" | "xl";
+const WIDTHS: Record<Width, string> = {
+  md: "",
+  lg: "!w-[min(34rem,calc(100%-2rem))]",
+  xl: "!w-[min(42rem,calc(100%-2rem))]",
+};
+
+function DialogContent({
+  width = "md",
+  showClose = false,
+  children,
+}: {
+  width?: Width;
+  /** Adds a Close answer, for a dialog whose footer has none. */
+  showClose?: boolean;
+  children: React.ReactNode;
+}) {
+  const t = useT();
+  const { open } = React.useContext(DialogState);
+  // Owners clear their data as they close. Keep the last content while the pane sinks away.
+  const [kept, setKept] = React.useState(children);
+  if (open && kept !== children) setKept(children);
+
+  return (
+    <GlassDialogContent className={WIDTHS[width]}>
+      <DialogBody>
+        {open ? children : kept}
+        {showClose && (
+          <GlassDialogFooter>
+            <GlassDialogClose>{t("common.close")}</GlassDialogClose>
+          </GlassDialogFooter>
         )}
-        {...props}
+      </DialogBody>
+    </GlassDialogContent>
+  );
+}
+
+/**
+ * The pane itself never scrolls, so long content scrolls here. Glass canvases reach past their
+ * controls, which is why scrolling turns on only once the content outgrows the screen.
+ */
+function DialogBody({ children }: { children: React.ReactNode }) {
+  const content = React.useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = React.useState(false);
+
+  React.useEffect(() => {
+    const el = content.current;
+    if (!el) return;
+    // 32 px around the pane and 37 px of its padding.
+    const measure = () => setScrolls(el.offsetHeight > window.innerHeight - 72);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  return (
+    <div
+      className={cn(
+        "glass-dialog-body -mx-[22px] -mb-3.5 -mt-[23px] min-h-0 rounded-[inherit] px-[22px] pb-3.5 pt-[23px]",
+        scrolls && "overflow-y-auto overflow-x-hidden overscroll-contain"
+      )}
+    >
+      <div
+        ref={content}
+        className={cn(
+          "flex flex-col gap-4",
+          scrolls && "overflow-clip [overflow-clip-margin:14px]"
+        )}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring">
-          <X className="h-4 w-4" />
-          <span className="sr-only">{t("common.close")}</span>
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
-    </DialogPortal>
+      </div>
+    </div>
   );
-});
-DialogContent.displayName = DialogPrimitive.Content.displayName;
+}
 
 const DialogHeader = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn("flex flex-col space-y-1.5 text-left", className)}
-    {...props}
-  />
+  <div className={cn("flex shrink-0 flex-col gap-4", className)} {...props} />
 );
 
 const DialogFooter = ({
   className,
+  children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn(
-      "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-      className
-    )}
-    {...props}
-  />
+  <ControlRow size="lg">
+    <GlassDialogFooter className={cn("shrink-0", className)} {...props}>
+      {children}
+    </GlassDialogFooter>
+  </ControlRow>
 );
 
-const DialogTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title
-    ref={ref}
-    className={cn("text-lg font-semibold leading-none tracking-tight", className)}
-    {...props}
-  />
-));
-DialogTitle.displayName = DialogPrimitive.Title.displayName;
+const DialogTitle = ({
+  className,
+  children,
+}: {
+  className?: string;
+  children?: React.ReactNode;
+}) => <GlassDialogTitle className={className}>{children}</GlassDialogTitle>;
 
-const DialogDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Description
-    ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
-    {...props}
-  />
-));
-DialogDescription.displayName = DialogPrimitive.Description.displayName;
+const DialogDescription = ({
+  className,
+  children,
+}: {
+  className?: string;
+  children?: React.ReactNode;
+}) => (
+  <GlassDialogDescription className={className}>{children}</GlassDialogDescription>
+);
 
 export {
   Dialog,
-  DialogPortal,
-  DialogOverlay,
-  DialogClose,
-  DialogTrigger,
   DialogContent,
   DialogHeader,
   DialogFooter,

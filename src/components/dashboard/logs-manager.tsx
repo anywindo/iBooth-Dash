@@ -1,5 +1,7 @@
 "use client";
 
+import { ControlRow } from "@/components/ui/glass-context";
+import { Select } from "@/components/ui/select";
 import { useEffect, useMemo, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { isDeviceOnline } from "@/lib/utils";
@@ -29,7 +31,6 @@ import {
 import { showToast } from "@/components/ui/toast";
 import { useI18n } from "@/components/i18n-provider";
 import {
-  ChevronDown,
   Search,
 } from "lucide-react";
 
@@ -155,7 +156,7 @@ function usageEventMeta(
     case "print":
       return {
         label: t("logs.eventPrint"),
-        badgeClass: "bg-[var(--accent-soft)] text-primary",
+        badgeClass: "bg-(--accent-soft) text-primary",
       };
     case "online":
       return {
@@ -180,7 +181,7 @@ function usageEventMeta(
     case "session":
       return {
         label: t("logs.eventSession"),
-        badgeClass: "bg-[var(--accent-soft)] text-primary",
+        badgeClass: "bg-(--accent-soft) text-primary",
       };
     case "heartbeat":
     default:
@@ -525,25 +526,24 @@ export function LogsManager({
   return (
     <div className="space-y-4">
       {/* Standardized Toolbar Card */}
-      <div className="flex flex-col gap-3 rounded-[12px] border border-border bg-card p-4">
+      <div className="flex flex-col gap-3 rounded-[20px] border border-border bg-card p-4">
+        <ControlRow size="lg">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={t("logs.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-12 rounded-[12px] pl-11 text-sm"
+              start={<Search aria-hidden="true" />}
             />
           </div>
 
           {devices.length > 0 && (
             <div className="relative w-full sm:w-56">
-              <select
+              <Select
                 aria-label={t("logs.filterDeviceAria")}
                 value={deviceFilter}
                 onChange={(e) => setDeviceFilter(e.target.value)}
-                className="h-12 w-full cursor-pointer appearance-none truncate rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="all">{t("logs.allDevices")}</option>
                 {devices.map((d) => (
@@ -551,61 +551,55 @@ export function LogsManager({
                     {d.device_name}
                   </option>
                 ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              />
+              </Select>
             </div>
           )}
         </div>
+        </ControlRow>
 
-        <div className="flex flex-wrap gap-2">
-          {activeTab === "usage"
-            ? usageFilterPills.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setUsageFilter(item.value)}
-                  className={`touch-filter-pill tabular-nums ${
-                    usageFilter === item.value ? "is-active" : ""
-                  }`}
-                >
-                  {item.label} ({usageCounts[item.value]})
-                </button>
-              ))
-            : commandFilterPills.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => setCommandFilter(item.value)}
-                  className={`touch-filter-pill tabular-nums ${
-                    commandFilter === item.value ? "is-active" : ""
-                  }`}
-                >
-                  {item.label} ({commandCounts[item.value]})
-                </button>
-              ))}
-        </div>
+        {activeTab === "usage" ? (
+          <HigSegmented
+            key="usage"
+            ariaLabel={t("common.filters")}
+            size="md"
+            value={usageFilter}
+            onChange={setUsageFilter}
+            options={usageFilterPills.map((item) => ({
+              value: item.value,
+              label: `${item.label} (${usageCounts[item.value]})`,
+            }))}
+          />
+        ) : (
+          <HigSegmented
+            key="commands"
+            ariaLabel={t("common.filters")}
+            size="md"
+            value={commandFilter}
+            onChange={setCommandFilter}
+            options={commandFilterPills.map((item) => ({
+              value: item.value,
+              label: `${item.label} (${commandCounts[item.value]})`,
+            }))}
+          />
+        )}
 
         <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="max-w-full overflow-x-auto">
-            <HigSegmented
-              ariaLabel={t("logs.categoryAria")}
-              value={activeTab}
-              onChange={setActiveTab}
-              options={[
-                {
-                  value: "usage",
-                  label: t("logs.usageTab", { count: usageCounts.all }),
-                },
-                {
-                  value: "commands",
-                  label: t("logs.commandsTab", { count: commandCounts.all }),
-                },
-              ]}
-            />
-          </div>
+          <HigSegmented
+            ariaLabel={t("logs.categoryAria")}
+            size="md"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              {
+                value: "usage",
+                label: t("logs.usageTab", { count: usageCounts.all }),
+              },
+              {
+                value: "commands",
+                label: t("logs.commandsTab", { count: commandCounts.all }),
+              },
+            ]}
+          />
 
           <p className="text-xs font-medium text-muted-foreground tabular-nums">
             {t("logs.entriesShown", { count: activeCount })}

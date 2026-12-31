@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/select";
 import { useState } from "react";
 import { formatIdr } from "@/lib/utils";
 import { localeToBcp47 } from "@/lib/i18n/config";
@@ -14,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
 import { useI18n } from "@/components/i18n-provider";
-import { Check, ChevronDown, Copy, Shuffle, TicketPercent, Trash2 } from "lucide-react";
+import { Check, Copy, Shuffle, TicketPercent, Trash2 } from "lucide-react";
 
 function randomCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -169,7 +170,8 @@ export function VouchersManager({
                 placeholder={t("vouchers.codePlaceholder")}
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                className="w-full font-mono uppercase sm:w-48"
+                className="min-w-0 flex-1 sm:w-48 sm:flex-none"
+                inputClassName="font-mono uppercase"
               />
               <Button
                 type="button"
@@ -227,7 +229,8 @@ export function VouchersManager({
                 placeholder={discountType === "percent" ? "25" : "10000"}
                 value={discountValue}
                 onChange={(e) => setDiscountValue(e.target.value)}
-                className="w-full tabular-nums sm:w-40"
+                className="sm:w-40"
+                inputClassName="tabular-nums"
               />
             </HigSettingsRow>
           )}
@@ -245,7 +248,8 @@ export function VouchersManager({
               placeholder="1"
               value={maxUses}
               onChange={(e) => setMaxUses(e.target.value)}
-              className="w-full tabular-nums sm:w-32"
+              className="sm:w-32"
+              inputClassName="tabular-nums"
             />
           </HigSettingsRow>
 
@@ -255,12 +259,11 @@ export function VouchersManager({
             htmlFor="voucherDeviceId"
           >
             <div className="relative w-full sm:w-56">
-              <select
+              <Select
                 id="voucherDeviceId"
                 aria-label={t("vouchers.targetDeviceAria")}
                 value={deviceId}
                 onChange={(e) => setDeviceId(e.target.value)}
-                className="h-12 w-full cursor-pointer appearance-none truncate rounded-[12px] border border-input bg-background pl-3.5 pr-9 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="">{t("vouchers.allMachines")}</option>
                 {devices.map((d) => (
@@ -268,11 +271,7 @@ export function VouchersManager({
                     {d.device_name}
                   </option>
                 ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              />
+              </Select>
             </div>
           </HigSettingsRow>
 
@@ -287,7 +286,7 @@ export function VouchersManager({
               aria-label={t("vouchers.expiresAria")}
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}
-              className="w-full sm:w-48"
+              className="sm:w-48"
             />
           </HigSettingsRow>
 
@@ -354,18 +353,19 @@ export function VouchersManager({
                 label={
                   <span className="inline-flex items-center gap-2 font-mono font-bold">
                     {v.code}
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="compact"
                       onClick={() => copyCode(v)}
                       aria-label={t("vouchers.copyAria", { code: v.code })}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      title={t("vouchers.copyAria", { code: v.code })}
                     >
                       {copiedId === v.id ? (
-                        <Check className="h-3.5 w-3.5 text-[hsl(var(--ok-fg))]" />
+                        <Check className="text-[hsl(var(--ok-fg))]" />
                       ) : (
-                        <Copy className="h-3.5 w-3.5" />
+                        <Copy />
                       )}
-                    </button>
+                    </Button>
                   </span>
                 }
                 description={descParts.join(" · ")}
@@ -382,7 +382,6 @@ export function VouchersManager({
                     variant="dangerOutline"
                     disabled={busyRowId === v.id}
                     onClick={() => handleDelete(v)}
-                    className="h-10 rounded-[10px] px-3"
                   >
                     <Trash2 className="h-4 w-4" />
                     {t("vouchers.delete")}
