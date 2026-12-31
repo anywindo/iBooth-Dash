@@ -22,12 +22,16 @@ export function Sidebar({
     return (
       <aside
         className={cn(
-          "sticky top-[84px] ml-3 flex h-[calc(100vh-96px)] flex-col",
+          "sticky top-[84px] my-3 ml-3 flex h-[calc(100vh-96px)] flex-col",
           className
         )}
         {...props}
       >
-        <GlassCard className="flex h-full w-full flex-col rounded-[24px]">
+        <GlassCard
+          tintAmount="tinted"
+          tintColor="#ffffff70"
+          className="flex h-full w-full flex-col rounded-[24px]"
+        >
           <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto">
             {children}
           </div>
@@ -145,7 +149,7 @@ export function SidebarItem({
 
   const classes = cn(
     "relative flex min-h-[36px] flex-col justify-center gap-1 rounded-full text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-    collapsed ? "h-10 w-10 items-center px-0 py-0" : "w-full px-3 py-2",
+    collapsed ? "h-11 w-11 items-center px-0 py-0" : "w-full px-3 py-2",
     active
       ? "ui-sidebar-item-active bg-(--accent-bg)"
       : !webgl2 && "hover:bg-secondary/80",

@@ -355,7 +355,6 @@ export function DevicesManager({
   const [refreshingDeviceId, setRefreshingDeviceId] = useState<string | null>(
     null
   );
-  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
   const refreshInFlightRef = useRef(false);
 
@@ -510,8 +509,6 @@ export function DevicesManager({
   }, []);
 
   useEffect(() => {
-    if (!autoRefreshEnabled) return undefined;
-
     const tick = () => {
       if (document.hidden) return;
       void refreshDevices(undefined, { silent: true });
@@ -529,7 +526,7 @@ export function DevicesManager({
     };
     // refreshDevices is recreated each render; the in-flight guard keeps polls safe.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRefreshEnabled, tenantId]);
+  }, [tenantId]);
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
@@ -938,14 +935,14 @@ export function DevicesManager({
     }
   }
 
-  function isDeviceConsoleOpen(deviceId: string): boolean {
-    return consoleOpenById[deviceId] ?? true;
+  function isDeviceConsoleOpen(deviceId: string, defaultOpen = true): boolean {
+    return consoleOpenById[deviceId] ?? defaultOpen;
   }
 
-  function toggleDeviceConsole(deviceId: string) {
+  function toggleDeviceConsole(deviceId: string, defaultOpen = true) {
     setConsoleOpenById((prev) => ({
       ...prev,
-      [deviceId]: !(prev[deviceId] ?? true),
+      [deviceId]: !(prev[deviceId] ?? defaultOpen),
     }));
   }
 
@@ -1011,18 +1008,6 @@ export function DevicesManager({
               {refreshing ? t("devices.loading") : t("devices.refreshDevices")}
             </Button>
 
-            <div className="inline-flex h-10 items-center gap-2.5 px-1.5 text-sm font-semibold text-foreground">
-              <HigSwitch
-                id="devices-auto-refresh"
-                checked={autoRefreshEnabled}
-                onChange={setAutoRefreshEnabled}
-                ariaLabel={t("devices.autoRefreshAria")}
-              />
-              <label htmlFor="devices-auto-refresh" className="cursor-pointer">
-                {t("devices.autoRefresh")}
-              </label>
-            </div>
-
             {devices.length > 1 && (
               <Button
                 type="button"
@@ -1045,9 +1030,7 @@ export function DevicesManager({
         </div>
 
         <p className="text-xs text-muted-foreground">
-          {autoRefreshEnabled
-            ? t("devices.autoRefreshEvery", { seconds: AUTO_REFRESH_MS / 1000 })
-            : t("devices.autoRefreshOff")}
+          {t("devices.autoRefreshEvery", { seconds: AUTO_REFRESH_MS / 1000 })}
           {lastRefreshedAt
             ? t("devices.lastRefresh", {
                 time: formatWibTime(
@@ -1181,7 +1164,7 @@ export function DevicesManager({
               closeTime: device.close_time,
               nowMs,
             });
-            const consoleOpen = isDeviceConsoleOpen(device.id);
+            const consoleOpen = isDeviceConsoleOpen(device.id, online);
             const licenseExpired =
               device.license_status !== "active" ||
               (daysLeft !== null && daysLeft <= 0);
@@ -1315,7 +1298,7 @@ export function DevicesManager({
                           ? t("devices.closeDetailAria", { name: device.device_name })
                           : t("devices.openDetailAria", { name: device.device_name })
                       }
-                      onClick={() => toggleDeviceConsole(device.id)}
+                      onClick={() => toggleDeviceConsole(device.id, online)}
                     >
                       <ChevronDown
                         className={`h-4 w-4 transition-transform ${

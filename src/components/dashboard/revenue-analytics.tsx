@@ -105,7 +105,11 @@ export function RevenueAnalytics({
         </div>
 
         <div className="pt-2">
-          <div className="flex h-36 items-end gap-1 sm:gap-1.5">
+          <div
+            role="list"
+            aria-label={t("analytics.title")}
+            className="flex h-36 items-end gap-1 sm:gap-1.5"
+          >
             {activeSeries.map((day) => {
               const heightPct =
                 summary.maxDailyIdr > 0
@@ -114,16 +118,19 @@ export function RevenueAnalytics({
                       Math.round((day.totalIdr / summary.maxDailyIdr) * 100)
                     )
                   : 3;
+              const barLabel = t("analytics.dayTitle", {
+                label: day.label,
+                date: day.dateKey,
+                amount: formatIdr(day.totalIdr),
+                count: day.count,
+              });
 
               return (
                 <div
                   key={day.dateKey}
-                  title={t("analytics.dayTitle", {
-                    label: day.label,
-                    date: day.dateKey,
-                    amount: formatIdr(day.totalIdr),
-                    count: day.count,
-                  })}
+                  role="listitem"
+                  aria-label={barLabel}
+                  title={barLabel}
                   className="group flex h-full flex-1 flex-col items-center justify-end gap-1"
                 >
                   <div className="flex w-full flex-1 items-end">

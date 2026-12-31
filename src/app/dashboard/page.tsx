@@ -380,7 +380,7 @@ export default async function DashboardOverviewPage() {
               <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
                 {t("overview.devicesOnline")}
               </span>
-              <MonitorSmartphone className="h-4 w-4 text-muted-foreground" />
+              <MonitorSmartphone aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
             </div>
             <div className="text-3xl font-extrabold tracking-[-0.03em] text-foreground tabular-nums">
               {onlineCount} / {devices.length}
@@ -401,7 +401,7 @@ export default async function DashboardOverviewPage() {
               <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
                 {t("overview.txToday")}
               </span>
-              <ReceiptText className="h-4 w-4 text-muted-foreground" />
+              <ReceiptText aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
             </div>
             <div className="text-3xl font-extrabold tracking-[-0.03em] text-foreground tabular-nums">
               {paidToday.length}
@@ -421,7 +421,7 @@ export default async function DashboardOverviewPage() {
               <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
                 {t("overview.revenueToday")}
               </span>
-              <Wallet className="h-4 w-4 text-muted-foreground" />
+              <Wallet aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
             </div>
             <div className="text-3xl font-extrabold tracking-[-0.03em] text-foreground tabular-nums">
               {formatIdr(revenueToday)}
@@ -438,7 +438,7 @@ export default async function DashboardOverviewPage() {
               <span className="text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground">
                 {t("overview.paperPrints")}
               </span>
-              <Printer className="h-4 w-4 text-muted-foreground" />
+              <Printer aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
             </div>
             <div className="text-3xl font-extrabold tracking-[-0.03em] text-foreground tabular-nums">
               {totalPaperCapacity > 0
@@ -595,7 +595,7 @@ export default async function DashboardOverviewPage() {
         action={
           <Link
             href="/dashboard/transactions"
-            className="text-xs font-semibold text-primary hover:underline"
+            className="inline-flex min-h-8 items-center rounded-md px-2 -mx-2 text-xs font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("overview.viewAll")}
           </Link>
@@ -652,7 +652,7 @@ export default async function DashboardOverviewPage() {
           devices.length > 0 ? (
             <Link
               href="/dashboard/devices"
-              className="text-xs font-semibold text-primary hover:underline"
+              className="inline-flex min-h-8 items-center rounded-md px-2 -mx-2 text-xs font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t("overview.manageAll")}
             </Link>
@@ -678,6 +678,7 @@ export default async function DashboardOverviewPage() {
                 label={
                   <span className="flex items-center gap-2">
                     <span
+                      aria-hidden="true"
                       className={`h-2 w-2 shrink-0 rounded-full ${
                         online ? "bg-[hsl(var(--ok-fg))]" : "bg-input"
                       }`}
@@ -729,7 +730,7 @@ export default async function DashboardOverviewPage() {
           action={
             <Link
               href="/dashboard/settings/vouchers"
-              className="text-xs font-semibold text-primary hover:underline"
+              className="inline-flex min-h-8 items-center rounded-md px-2 -mx-2 text-xs font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t("overview.manage")}
             </Link>
@@ -785,7 +786,7 @@ export default async function DashboardOverviewPage() {
           action={
             <Link
               href="/dashboard/logs"
-              className="text-xs font-semibold text-primary hover:underline"
+              className="inline-flex min-h-8 items-center rounded-md px-2 -mx-2 text-xs font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t("overview.openLogs")}
             </Link>

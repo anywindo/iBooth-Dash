@@ -138,7 +138,7 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-gray-400);
+    color: hsl(var(--muted-foreground));
   }
 
   html {
@@ -429,7 +429,8 @@
   }
 
   .mobile-backdrop-in,
-  .mobile-sheet-up {
+  .mobile-sheet-up,
+  .animate-login-tab {
     animation: none !important;
   }
 }

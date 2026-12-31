@@ -35,9 +35,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  ChevronDown,
   Download,
   RefreshCw,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
 
 type DatePreset = "all" | "today" | "7d" | "30d" | "custom";
@@ -132,6 +134,13 @@ export function TransactionList({
 
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const activeFilterCount =
+    (deviceFilter !== "all" ? 1 : 0) +
+    (typeFilter !== "all" ? 1 : 0) +
+    (statusFilter !== "all" ? 1 : 0) +
+    (datePreset !== "all" ? 1 : 0);
 
   const statusFilterLabels: Record<"all" | TransactionStatus, string> = {
     all: t("transactions.statusAll"),
@@ -391,35 +400,34 @@ export function TransactionList({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-48">
-              <Select
-                aria-label={t("transactions.filterDeviceAria")}
-                value={deviceFilter}
-                onChange={(e) => setDeviceFilter(e.target.value)}
-              >
-                <option value="all">{t("transactions.allDevices")}</option>
-                {devices.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.device_name}
-                  </option>
-                ))}
-                <option value="unbound">{t("transactions.unboundDevice")}</option>
-              </Select>
-            </div>
+            {!filtersOpen && (
+              <p className="mr-1 text-xs font-medium text-muted-foreground tabular-nums">
+                {t("transactions.summary", {
+                  count: filtered.length,
+                  paidCount: paidSummary.paidCount,
+                  amount: formatIdr(paidSummary.paidTotal),
+                })}
+              </p>
+            )}
 
-            <div className="relative w-full sm:w-48">
-              <Select
-                aria-label={t("transactions.filterTypeAria")}
-                value={typeFilter}
-                onChange={(e) =>
-                  setTypeFilter(e.target.value as "all" | TransactionType)
-                }
-              >
-                <option value="all">{t("transactions.allTypes")}</option>
-                <option value="session">{t("transactions.sessionPhoto")}</option>
-                <option value="reprint">{t("transactions.reprint")}</option>
-              </Select>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              aria-expanded={filtersOpen}
+              aria-controls="transactions-filters-panel"
+              onClick={() => setFiltersOpen((prev) => !prev)}
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              {activeFilterCount > 0
+                ? `${t("common.filters")} (${activeFilterCount})`
+                : t("common.filters")}
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${
+                  filtersOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
+            </Button>
 
             <Button
               type="button"
@@ -434,57 +442,98 @@ export function TransactionList({
         </div>
         </ControlRow>
 
-        <HigSegmented
-          ariaLabel={t("common.filters")}
-          size="md"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          options={STATUS_FILTERS.map((value) => ({
-            value,
-            label: `${statusFilterLabels[value]} (${statusCounts[value]})`,
-          }))}
-        />
+        {filtersOpen && (
+          <div
+            id="transactions-filters-panel"
+            className="flex flex-col gap-3 border-t border-border pt-3"
+          >
+            <ControlRow size="lg">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative w-full sm:w-48">
+                  <Select
+                    aria-label={t("transactions.filterDeviceAria")}
+                    value={deviceFilter}
+                    onChange={(e) => setDeviceFilter(e.target.value)}
+                  >
+                    <option value="all">{t("transactions.allDevices")}</option>
+                    {devices.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.device_name}
+                      </option>
+                    ))}
+                    <option value="unbound">{t("transactions.unboundDevice")}</option>
+                  </Select>
+                </div>
 
-        <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <HigSegmented
-            ariaLabel={t("transactions.dateRangeAria")}
-            size="md"
-            value={datePreset}
-            onChange={setDatePreset}
-            options={datePresetOptions}
-          />
+                <div className="relative w-full sm:w-48">
+                  <Select
+                    aria-label={t("transactions.filterTypeAria")}
+                    value={typeFilter}
+                    onChange={(e) =>
+                      setTypeFilter(e.target.value as "all" | TransactionType)
+                    }
+                  >
+                    <option value="all">{t("transactions.allTypes")}</option>
+                    <option value="session">{t("transactions.sessionPhoto")}</option>
+                    <option value="reprint">{t("transactions.reprint")}</option>
+                  </Select>
+                </div>
+              </div>
+            </ControlRow>
 
-          <p className="text-xs font-medium text-muted-foreground tabular-nums">
-            {t("transactions.summary", {
-              count: filtered.length,
-              paidCount: paidSummary.paidCount,
-              amount: formatIdr(paidSummary.paidTotal),
-            })}
-          </p>
-        </div>
-
-        {datePreset === "custom" && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            <span className="text-xs font-semibold text-muted-foreground">
-              {t("transactions.wibRange")}
-            </span>
-            <Input
-              type="date"
-              aria-label={t("transactions.fromDateAria")}
-              value={customFrom}
-              onChange={(e) => setCustomFrom(e.target.value)}
-              className="w-44"
+            <HigSegmented
+              ariaLabel={t("common.filters")}
+              size="md"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={STATUS_FILTERS.map((value) => ({
+                value,
+                label: `${statusFilterLabels[value]} (${statusCounts[value]})`,
+              }))}
             />
-            <span className="text-xs text-muted-foreground">
-              {t("transactions.dateTo")}
-            </span>
-            <Input
-              type="date"
-              aria-label={t("transactions.toDateAria")}
-              value={customTo}
-              onChange={(e) => setCustomTo(e.target.value)}
-              className="w-44"
-            />
+
+            <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <HigSegmented
+                ariaLabel={t("transactions.dateRangeAria")}
+                size="md"
+                value={datePreset}
+                onChange={setDatePreset}
+                options={datePresetOptions}
+              />
+
+              <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                {t("transactions.summary", {
+                  count: filtered.length,
+                  paidCount: paidSummary.paidCount,
+                  amount: formatIdr(paidSummary.paidTotal),
+                })}
+              </p>
+            </div>
+
+            {datePreset === "custom" && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {t("transactions.wibRange")}
+                </span>
+                <Input
+                  type="date"
+                  aria-label={t("transactions.fromDateAria")}
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="w-44"
+                />
+                <span className="text-xs text-muted-foreground">
+                  {t("transactions.dateTo")}
+                </span>
+                <Input
+                  type="date"
+                  aria-label={t("transactions.toDateAria")}
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="w-44"
+                />
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -501,8 +550,17 @@ export function TransactionList({
             {paginated.map((tx) => (
               <Card
                 key={tx.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => setSelectedTx(tx)}
-                className="cursor-pointer transition-colors hover:bg-secondary/40"
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedTx(tx);
+                  }
+                }}
+                className="cursor-pointer transition-colors hover:bg-secondary/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <CardContent className="space-y-2 p-4">
                   <div className="flex items-center justify-between gap-2">
@@ -590,8 +648,16 @@ export function TransactionList({
                 {paginated.map((tx) => (
                   <TableRow
                     key={tx.id}
+                    tabIndex={0}
                     onClick={() => setSelectedTx(tx)}
-                    className="cursor-pointer"
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedTx(tx);
+                      }
+                    }}
+                    className="cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     <TableCell className="font-mono text-xs font-medium">
                       {tx.order_id}

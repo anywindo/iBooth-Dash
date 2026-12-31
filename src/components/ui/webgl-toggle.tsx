@@ -44,6 +44,7 @@ export function WebGLToggle({
   };
   const icon = (
     <Droplets
+      aria-hidden="true"
       className={cn(
         !mounted && "opacity-0",
         enabled && "text-primary"

@@ -8,7 +8,7 @@ import type { KioskDevice } from "@/types/database";
 function EditorLoading() {
   const t = useT();
   return (
-    <div className="flex h-[calc(100vh-60px)] items-center justify-center bg-background text-sm text-muted-foreground">
+    <div className="flex h-full items-center justify-center bg-background text-sm text-muted-foreground">
       {t("editor.loading")}
     </div>
   );

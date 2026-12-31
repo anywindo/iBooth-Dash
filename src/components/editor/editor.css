@@ -2,7 +2,7 @@
 .ibooth-editor-root {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 60px);
+  height: 100%;
   width: 100%;
   overflow: hidden;
   background: hsl(var(--background));
@@ -616,9 +616,15 @@
 }
 
 .ibooth-editor-root .layout-arrange-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+
+.ibooth-editor-root .layout-arrange-row .ed-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 10px;
 }
 
 .ibooth-editor-root .align-toolbar {

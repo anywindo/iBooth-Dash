@@ -47,11 +47,11 @@ export function ThemeToggle({
     title: theme === "dark" ? t("common.lightMode") : t("common.darkMode"),
   };
   const icon = !mounted ? (
-    <Moon className="opacity-0" />
+    <Moon aria-hidden="true" className="opacity-0" />
   ) : theme === "dark" ? (
-    <Sun />
+    <Sun aria-hidden="true" />
   ) : (
-    <Moon />
+    <Moon aria-hidden="true" />
   );
 
   if (grouped) {

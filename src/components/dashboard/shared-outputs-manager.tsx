@@ -166,7 +166,7 @@ export function SharedOutputsManager({
   const [loadError, setLoadError] = useState<string | null>(initialError);
   const [searchQuery, setSearchQuery] = useState("");
   const [deviceFilter, setDeviceFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [viewMode, setViewMode] = useState<ViewMode>("gallery");
   const [pageSize, setPageSize] = useState(12);
   const [currentPage, setCurrentPage] = useState(1);

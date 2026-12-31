@@ -32,6 +32,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import { GlassLayer } from "@/components/liquid-glass/glass-layer";
 import {
   GlassButtonGroup,
@@ -457,7 +458,18 @@ export function DashboardNavShell({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div
+      className={cn(
+        "flex flex-col bg-background",
+        isFullBleedEditor ? "h-dvh overflow-hidden md:h-screen" : "min-h-screen"
+      )}
+    >
+      <a
+        href="#dashboard-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg focus:outline-hidden focus:ring-2 focus:ring-ring"
+      >
+        Skip to main content
+      </a>
       <header
         className={cn(
           "pointer-events-none fixed inset-x-0 top-0 z-30 transition-transform duration-200 ease-out md:pointer-events-auto md:sticky md:translate-y-0",
@@ -488,7 +500,13 @@ export function DashboardNavShell({
                 : "md:h-full md:rounded-none md:border-0 md:bg-transparent md:px-0 md:shadow-none md:backdrop-blur-none"
             )}
           >
-            {webgl2 && !isDesktop && <GlassLayer surface="frosted" swell={false} />}
+            {webgl2 && !isDesktop && (
+              <GlassLayer
+                surface="frosted"
+                look={{ amount: 1, color: "#ffffff70", adaptive: true }}
+                swell={false}
+              />
+            )}
             <div
               data-glass-host={webgl2 && isDesktop ? "" : undefined}
               className={cn(
@@ -501,7 +519,13 @@ export function DashboardNavShell({
                   : "md:w-[260px] md:gap-3 md:px-4"
               )}
             >
-              {webgl2 && isDesktop && <GlassLayer surface="frosted" swell={false} />}
+              {webgl2 && isDesktop && (
+                <GlassLayer
+                  surface="frosted"
+                  look={{ amount: 1, color: "#ffffff70", adaptive: true }}
+                  swell={false}
+                />
+              )}
               <Link
                 href="/dashboard"
                 aria-label={t("nav.overviewAria")}
@@ -549,7 +573,13 @@ export function DashboardNavShell({
                 webgl2 ? "md:rounded-[24px] md:pl-3 md:pr-3" : "md:pl-3 md:pr-6"
               )}
             >
-              {webgl2 && isDesktop && <GlassLayer surface="frosted" swell={false} />}
+              {webgl2 && isDesktop && (
+                <GlassLayer
+                  surface="frosted"
+                  look={{ amount: 1, color: "#ffffff70", adaptive: true }}
+                  swell={false}
+                />
+              )}
               <div className="hidden min-w-0 items-center gap-3 md:flex">
                 <GlassButton
                   size="md"
@@ -621,6 +651,7 @@ export function DashboardNavShell({
       <div className="flex min-h-0 flex-1">
         <Sidebar
           glass
+          aria-label="Primary navigation"
           className={cn(
             "hidden shrink-0 transition-[width] duration-200 ease-out md:flex",
             sidebarCollapsed ? "w-[72px]" : "w-[260px]"
@@ -659,7 +690,7 @@ export function DashboardNavShell({
               onClick={handleLogout}
               title={sidebarCollapsed ? t("common.logout") : undefined}
               aria-label={sidebarCollapsed ? t("common.logout") : undefined}
-              className={sidebarCollapsed ? "h-10 w-10 !px-0" : "w-full"}
+              className={sidebarCollapsed ? "h-11 w-11 !px-0" : "w-full"}
             >
               <LogOut aria-hidden="true" />
               {!sidebarCollapsed && t("common.logout")}
@@ -679,16 +710,28 @@ export function DashboardNavShell({
         </Sidebar>
 
         <main
+          id="dashboard-main-content"
+          tabIndex={-1}
           className={cn(
-            "min-w-0 flex-1",
+            "min-w-0 flex-1 focus:outline-hidden",
             // Glass canvases reach past their controls and would widen the page on a phone.
             isFullBleedEditor ? "bg-background" : "glass-backdrop overflow-x-clip"
           )}
         >
           {isFullBleedEditor ? (
-            <div className="h-dvh overflow-hidden pt-[calc(76px+env(safe-area-inset-top))] pb-[calc(86px+env(safe-area-inset-bottom))] md:h-[calc(100vh-60px)] md:pt-0 md:pb-0">
-              {children}
-            </div>
+            webgl2 ? (
+              <div className="h-dvh overflow-hidden pt-[calc(76px+env(safe-area-inset-top))] pb-[calc(86px+env(safe-area-inset-bottom))] md:h-[calc(100vh-72px)] md:p-3">
+                <GlassCard className="h-full w-full rounded-[24px]">
+                  <div className="h-full w-full overflow-hidden rounded-[24px]">
+                    {children}
+                  </div>
+                </GlassCard>
+              </div>
+            ) : (
+              <div className="h-dvh overflow-hidden pt-[calc(76px+env(safe-area-inset-top))] pb-[calc(86px+env(safe-area-inset-bottom))] md:h-[calc(100vh-60px)] md:pt-0 md:pb-0">
+                {children}
+              </div>
+            )
           ) : (
             <div className="min-h-dvh px-4 pb-[calc(96px+env(safe-area-inset-bottom))] pt-[calc(82px+env(safe-area-inset-top))] sm:px-8 sm:pt-[calc(90px+env(safe-area-inset-top))] md:min-h-[calc(100vh-60px)] md:px-8 md:py-8">
               <div className="mx-auto max-w-5xl">{children}</div>
@@ -755,7 +798,7 @@ export function DashboardNavShell({
                   aria-label={t("nav.closeMenu")}
                   onClick={() => closeMobileMenu({ restoreFocus: true })}
                   icon={<X aria-hidden="true" />}
-                  className="w-10 !px-0"
+                  className="h-11 w-11 !px-0"
                 />
               </div>
             </div>
@@ -863,11 +906,19 @@ export function DashboardNavShell({
             </div>
 
             <div className="shrink-0 rounded-b-[28px] border-t border-border/70 bg-card px-4 pb-3 pt-3">
-              <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <Link href="/legal" onClick={() => closeMobileMenu()} className="font-semibold hover:text-foreground">
+              <div className="mb-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <Link
+                  href="/legal"
+                  onClick={() => closeMobileMenu()}
+                  className="inline-flex min-h-[44px] items-center rounded-md font-semibold hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   {t("common.legalDocs")}
                 </Link>
-                <Link href="/legal/privacy" onClick={() => closeMobileMenu()} className="hover:text-foreground">
+                <Link
+                  href="/legal/privacy"
+                  onClick={() => closeMobileMenu()}
+                  className="inline-flex min-h-[44px] items-center rounded-md hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   {t("common.privacyShort")}
                 </Link>
               </div>
