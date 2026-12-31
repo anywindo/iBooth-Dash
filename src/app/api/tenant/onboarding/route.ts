@@ -57,6 +57,7 @@ export async function POST(request: Request) {
           {
             error:
               "Setujui dokumen hukum dan konfirmasi usia sebelum membuat akun tenant.",
+            code: "LEGAL_ACCEPTANCE_REQUIRED",
           },
           { status: 403 }
         );

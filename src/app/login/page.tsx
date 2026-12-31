@@ -23,7 +23,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ControlRow } from "@/components/ui/glass-context";
 import { showToast } from "@/components/ui/toast";
 import { useI18n } from "@/components/i18n-provider";
-import { LEGAL_DOCUMENTS, LEGAL_VERSION } from "@/lib/legal";
+import {
+  hasCurrentLegalAcceptance,
+  LEGAL_DOCUMENTS,
+  LEGAL_VERSION,
+} from "@/lib/legal";
 import { APP_VERSION } from "@/lib/version";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
@@ -102,6 +106,18 @@ export default function LoginPage() {
     resetCaptcha();
   }
 
+  function persistRememberedEmail() {
+    try {
+      if (rememberMe && email.trim()) {
+        window.localStorage.setItem("ibooth_dash_remember_email", email.trim());
+      } else {
+        window.localStorage.removeItem("ibooth_dash_remember_email");
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setStatusMessage(null);
@@ -172,12 +188,20 @@ export default function LoginPage() {
           return;
         }
       } else {
-        const { error: signInErr } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-          options: activeToken ? { captchaToken: activeToken } : undefined,
-        });
+        const { data: signInData, error: signInErr } =
+          await supabase.auth.signInWithPassword({
+            email: email.trim(),
+            password,
+            options: activeToken ? { captchaToken: activeToken } : undefined,
+          });
         if (signInErr) throw signInErr;
+
+        if (!hasCurrentLegalAcceptance(signInData.user?.user_metadata)) {
+          persistRememberedEmail();
+          router.push("/legal/accept");
+          router.refresh();
+          return;
+        }
       }
 
       const onboardingRes = await fetch("/api/tenant/onboarding", {
@@ -194,22 +218,21 @@ export default function LoginPage() {
       if (!onboardingRes.ok) {
         const payload = (await onboardingRes.json().catch(() => ({}))) as {
           error?: string;
+          code?: string;
         };
+        if (
+          onboardingRes.status === 403 &&
+          payload.code === "LEGAL_ACCEPTANCE_REQUIRED"
+        ) {
+          persistRememberedEmail();
+          router.push("/legal/accept");
+          router.refresh();
+          return;
+        }
         throw new Error(payload.error || t("login.onboardingFailed"));
       }
 
-      try {
-        if (rememberMe && email.trim()) {
-          window.localStorage.setItem(
-            "ibooth_dash_remember_email",
-            email.trim()
-          );
-        } else {
-          window.localStorage.removeItem("ibooth_dash_remember_email");
-        }
-      } catch {
-        // Ignore storage errors
-      }
+      persistRememberedEmail();
 
       router.push("/dashboard");
       router.refresh();
