@@ -63,7 +63,7 @@ export async function POST(
 
     if (body.commandType === "force_logout") {
       const verified = await verifyAccountPassword(
-        ctx.user.email,
+        ctx.user.id,
         body.password
       );
       if (!verified.ok) {

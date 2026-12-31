@@ -265,7 +265,7 @@ export async function DELETE(
     const body = (await request.json().catch(() => ({}))) as {
       password?: string;
     };
-    const verified = await verifyAccountPassword(ctx.user.email, body.password);
+    const verified = await verifyAccountPassword(ctx.user.id, body.password);
     if (!verified.ok) {
       return NextResponse.json(
         { error: verified.error },

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
-import { createClient, type User } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Tenant, TenantRole } from "@/types/database";
@@ -209,14 +209,14 @@ export async function getDashboardContext(options?: {
 }
 
 export async function verifyAccountPassword(
-  email: string | undefined | null,
+  userId: string | undefined | null,
   password: unknown
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-  if (!email) {
+  if (!userId) {
     return {
       ok: false,
       status: 400,
-      error: "Akun tidak memiliki email untuk verifikasi password.",
+      error: "Akun tidak valid untuk verifikasi password.",
     };
   }
   if (typeof password !== "string" || password.length === 0) {
@@ -227,11 +227,10 @@ export async function verifyAccountPassword(
     };
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !supabaseKey) {
+  let admin;
+  try {
+    admin = createSupabaseAdminClient();
+  } catch {
     return {
       ok: false,
       status: 500,
@@ -239,19 +238,21 @@ export async function verifyAccountPassword(
     };
   }
 
-  const verifier = createClient(supabaseUrl, supabaseKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-  });
-
-  const { error } = await verifier.auth.signInWithPassword({
-    email,
-    password,
+  const { data: matched, error } = await admin.rpc("verify_user_password", {
+    p_user_id: userId,
+    p_password: password,
   });
 
   if (error) {
+    console.error("[verifyAccountPassword] RPC error:", error.message);
+    return {
+      ok: false,
+      status: 500,
+      error: "Gagal memverifikasi password akun. Silakan coba lagi.",
+    };
+  }
+
+  if (matched !== true) {
     return {
       ok: false,
       status: 403,

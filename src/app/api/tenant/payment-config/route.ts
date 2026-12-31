@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       password?: string;
     };
 
-    const verified = await verifyAccountPassword(ctx.user.email, body.password);
+    const verified = await verifyAccountPassword(ctx.user.id, body.password);
     if (!verified.ok) {
       return NextResponse.json(
         { error: verified.error },
