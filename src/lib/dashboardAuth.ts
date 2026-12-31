@@ -228,8 +228,10 @@ export async function verifyAccountPassword(
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !supabaseAnonKey) {
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseKey) {
     return {
       ok: false,
       status: 500,
@@ -237,7 +239,7 @@ export async function verifyAccountPassword(
     };
   }
 
-  const verifier = createClient(supabaseUrl, supabaseAnonKey, {
+  const verifier = createClient(supabaseUrl, supabaseKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
