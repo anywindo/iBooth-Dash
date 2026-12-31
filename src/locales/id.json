@@ -34,7 +34,8 @@
     "moreActions": "Aksi lainnya",
     "filters": "Filter",
     "actions": "Aksi",
-    "viewMode": "Tampilan"
+    "viewMode": "Tampilan",
+    "appVersion": "iBooth Dash v{{version}}"
   },
   "meta": {
     "title": "iBooth Dash — Kontrol Kiosk & Pembayaran",

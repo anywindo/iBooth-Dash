@@ -24,6 +24,7 @@ import { ControlRow } from "@/components/ui/glass-context";
 import { showToast } from "@/components/ui/toast";
 import { useI18n } from "@/components/i18n-provider";
 import { LEGAL_DOCUMENTS, LEGAL_VERSION } from "@/lib/legal";
+import { APP_VERSION } from "@/lib/version";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
@@ -682,6 +683,14 @@ export default function LoginPage() {
                 <Link href="/legal/cookies" className="underline-offset-4 hover:underline">
                   {t("common.cookiesShort")}
                 </Link>
+                {" · "}
+                <span
+                  title={t("common.appVersion", { version: APP_VERSION })}
+                  aria-label={t("common.appVersion", { version: APP_VERSION })}
+                  className="font-mono tabular-nums"
+                >
+                  v{APP_VERSION}
+                </span>
               </p>
             </div>
           </div>

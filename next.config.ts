@@ -1,9 +1,13 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
+import pkg from "./package.json";
 
 export default function nextConfig(phase: string): NextConfig {
   return {
     reactStrictMode: true,
+    env: {
+      NEXT_PUBLIC_APP_VERSION: pkg.version,
+    },
     async headers() {
       return [
         {

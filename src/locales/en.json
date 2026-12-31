@@ -34,7 +34,8 @@
     "moreActions": "More actions",
     "filters": "Filters",
     "actions": "Actions",
-    "viewMode": "View"
+    "viewMode": "View",
+    "appVersion": "iBooth Dash v{{version}}"
   },
   "meta": {
     "title": "iBooth Dash — Kiosk Control & Payments",

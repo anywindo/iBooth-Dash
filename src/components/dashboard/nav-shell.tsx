@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { APP_VERSION } from "@/lib/version";
 import { useI18n } from "@/components/i18n-provider";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { GlassCard } from "@/components/liquid-glass/glass-card";
@@ -695,15 +696,32 @@ export function DashboardNavShell({
               <LogOut aria-hidden="true" />
               {!sidebarCollapsed && t("common.logout")}
             </Button>
-            {!sidebarCollapsed && (
-              <div className="px-2.5 pt-2 text-[11px] leading-relaxed text-muted-foreground">
-                <Link href="/legal" className="font-semibold hover:text-foreground">
-                  {t("common.legalDocs")}
-                </Link>
-                <span aria-hidden="true"> · </span>
-                <Link href="/legal/privacy" className="hover:text-foreground">
-                  {t("common.privacyShort")}
-                </Link>
+            {sidebarCollapsed ? (
+              <span
+                title={t("common.appVersion", { version: APP_VERSION })}
+                aria-label={t("common.appVersion", { version: APP_VERSION })}
+                className="pt-2 font-mono text-[10px] leading-none tabular-nums text-muted-foreground/80"
+              >
+                v{APP_VERSION}
+              </span>
+            ) : (
+              <div className="flex items-center justify-between gap-2 px-2.5 pt-2 text-[11px] leading-relaxed text-muted-foreground">
+                <div className="min-w-0 truncate">
+                  <Link href="/legal" className="font-semibold hover:text-foreground">
+                    {t("common.legalDocs")}
+                  </Link>
+                  <span aria-hidden="true"> · </span>
+                  <Link href="/legal/privacy" className="hover:text-foreground">
+                    {t("common.privacyShort")}
+                  </Link>
+                </div>
+                <span
+                  title={t("common.appVersion", { version: APP_VERSION })}
+                  aria-label={t("common.appVersion", { version: APP_VERSION })}
+                  className="shrink-0 font-mono text-[10.5px] tabular-nums text-muted-foreground/80"
+                >
+                  v{APP_VERSION}
+                </span>
               </div>
             )}
           </div>
@@ -906,21 +924,30 @@ export function DashboardNavShell({
             </div>
 
             <div className="shrink-0 rounded-b-[28px] border-t border-border/70 bg-card px-4 pb-3 pt-3">
-              <div className="mb-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <Link
-                  href="/legal"
-                  onClick={() => closeMobileMenu()}
-                  className="inline-flex min-h-[44px] items-center rounded-md font-semibold hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              <div className="mb-1 flex items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <Link
+                    href="/legal"
+                    onClick={() => closeMobileMenu()}
+                    className="inline-flex min-h-[44px] items-center rounded-md font-semibold hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {t("common.legalDocs")}
+                  </Link>
+                  <Link
+                    href="/legal/privacy"
+                    onClick={() => closeMobileMenu()}
+                    className="inline-flex min-h-[44px] items-center rounded-md hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {t("common.privacyShort")}
+                  </Link>
+                </div>
+                <span
+                  title={t("common.appVersion", { version: APP_VERSION })}
+                  aria-label={t("common.appVersion", { version: APP_VERSION })}
+                  className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground/80"
                 >
-                  {t("common.legalDocs")}
-                </Link>
-                <Link
-                  href="/legal/privacy"
-                  onClick={() => closeMobileMenu()}
-                  className="inline-flex min-h-[44px] items-center rounded-md hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {t("common.privacyShort")}
-                </Link>
+                  v{APP_VERSION}
+                </span>
               </div>
               <Button
                 variant="dangerOutline"
